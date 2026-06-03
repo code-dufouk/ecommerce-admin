@@ -1,0 +1,124 @@
+import React, { useState } from "react";
+import { Label, TextInput } from "./form-controls";
+import { Trash2, Plus } from "lucide-react";
+import { Button } from "./shared";
+
+export function VariantEditor() {
+  const [colors, setColors] = useState<string[]>(["Black", "White"]);
+  const [sizes, setSizes] = useState<string[]>(["S", "M", "L"]);
+
+  const [colorInput, setColorInput] = useState("");
+  const [sizeInput, setSizeInput] = useState("");
+
+  const handleAddColor = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && colorInput.trim()) {
+      e.preventDefault();
+      if (!colors.includes(colorInput.trim())) setColors([...colors, colorInput.trim()]);
+      setColorInput("");
+    }
+  };
+
+  const handleAddSize = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && sizeInput.trim()) {
+      e.preventDefault();
+      if (!sizes.includes(sizeInput.trim())) setSizes([...sizes, sizeInput.trim()]);
+      setSizeInput("");
+    }
+  };
+
+  // Generate variants automatically
+  const variants = [];
+  for (const c of (colors.length ? colors : ["Default"])) {
+    for (const s of (sizes.length ? sizes : ["Default"])) {
+      variants.push({
+        color: c,
+        size: s,
+        sku: `SKU-${c.charAt(0).toUpperCase()}-${s}`,
+        price: 50,
+        stock: 10
+      });
+    }
+  }
+
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-6 mb-8">
+        <div>
+          <Label>Colors</Label>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {colors.map(c => (
+              <span key={c} className="bg-[#f5f5f5] px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
+                {c}
+                <button onClick={() => setColors(colors.filter(x => x !== c))} className="text-[#696969] hover:text-black">
+                  <Trash2 size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <TextInput 
+            placeholder="Type color and press Enter" 
+            value={colorInput}
+            onChange={e => setColorInput(e.target.value)}
+            onKeyDown={handleAddColor}
+          />
+        </div>
+        <div>
+          <Label>Sizes</Label>
+          <div className="flex flex-wrap gap-2 mb-2">
+            {sizes.map(s => (
+              <span key={s} className="bg-[#f5f5f5] px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
+                {s}
+                <button onClick={() => setSizes(sizes.filter(x => x !== s))} className="text-[#696969] hover:text-black">
+                  <Trash2 size={12} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <TextInput 
+            placeholder="Type size and press Enter" 
+            value={sizeInput}
+            onChange={e => setSizeInput(e.target.value)}
+            onKeyDown={handleAddSize}
+          />
+        </div>
+      </div>
+
+      <div className="w-full bg-white border border-[#e5e5e5] rounded-sm overflow-hidden overflow-x-auto">
+        <table className="w-full text-left min-w-[600px] border-collapse">
+          <thead>
+            <tr className="bg-[#f5f5f5] border-b border-[#e5e5e5]">
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222]">Variant</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222]">SKU</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222] w-[120px]">Price</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222] w-[120px]">Stock</th>
+            </tr>
+          </thead>
+          <tbody>
+            {variants.map((v, i) => (
+              <tr key={i} className="border-b border-[#e5e5e5] last:border-0 hover:bg-gray-50 transition-colors">
+                <td className="py-3 px-4 text-[14px]">
+                  {v.color !== "Default" ? v.color : ""} {v.size !== "Default" ? v.size : ""}
+                  {v.color === "Default" && v.size === "Default" ? "Default Variant" : ""}
+                </td>
+                <td className="py-3 px-4">
+                  <input type="text" defaultValue={v.sku} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                </td>
+                <td className="py-3 px-4">
+                  <input type="number" defaultValue={v.price} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                </td>
+                <td className="py-3 px-4">
+                  <input type="number" defaultValue={v.stock} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                </td>
+              </tr>
+            ))}
+            {variants.length === 0 && (
+              <tr>
+                <td colSpan={4} className="py-8 text-center text-[#696969] text-[14px]">No variants. Add options above.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
