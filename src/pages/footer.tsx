@@ -6,14 +6,14 @@ import { toast } from "sonner";
 
 export default function Footer() {
   const [socials, setSocials] = useState([
-    { platform: "Instagram", url: "https://instagram.com/minna", active: true },
-    { platform: "Pinterest", url: "https://pinterest.com/minna", active: true },
+    { platform: "Instagram", url: "", active: false },
+    { platform: "Pinterest", url: "", active: false },
     { platform: "TikTok", url: "", active: false },
     { platform: "X", url: "", active: false },
     { platform: "YouTube", url: "", active: false },
   ]);
 
-  const [copyright, setCopyright] = useState("2025 MINNA. All rights reserved.");
+  const [copyright, setCopyright] = useState("2025 Delzy. All rights reserved.");
   const [saving, setSaving] = useState(false);
 
   const handleSave = () => {

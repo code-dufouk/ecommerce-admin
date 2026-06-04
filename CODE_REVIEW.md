@@ -32,7 +32,7 @@ Status: ✅ done · 🔶 partial · ⬜ open
 | 11 | 🟡 Maintainability | ✅ | Domain types `Product`/`Category`/`Subscriber` in `lib/types.ts`; all `any` removed; `DataTable<T>` generic | all pages |
 | 12 | 🟡 Maintainability | 🔶 | Hardcoded hex → semantic tokens (border/muted/foreground/destructive + new success/warning/price); font-size literals (`text-[14px]`) still raw | all pages |
 | 13 | 🟡 Maintainability | ✅ | `240px` → `--spacing-sidebar` token (`w-sidebar`/`ml-sidebar`/`left-sidebar`) | `layout.tsx` +3 |
-| 14 | 🟡 Maintainability | ⬜ | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
+| 14 | 🟡 Maintainability | ✅ | "MINNA" → "Delzy" (wordmark, copyright, page title/meta); Replit boilerplate removed; mock /minna social URLs blanked | `layout.tsx`, `footer.tsx`, `index.html` |
 | 15 | 🟢 Minor | 🔶 | a11y/UX nits — search aria-label + Radix Select done | various |
 
 ### Migration note (#4)

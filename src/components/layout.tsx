@@ -16,7 +16,7 @@ export function Sidebar() {
   return (
     <div className="w-sidebar h-screen bg-sidebar text-sidebar-foreground p-6 flex flex-col fixed left-0 top-0">
       <div className="w-[96px] mb-8">
-        <div className="text-2xl font-bold tracking-tight">MINNA</div>
+        <div className="text-2xl font-bold tracking-tight">DELZY</div>
       </div>
       <nav className="flex flex-col gap-1 flex-1">
         {links.map((link) => {
