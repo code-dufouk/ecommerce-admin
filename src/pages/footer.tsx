@@ -2,10 +2,9 @@ import React, { useState } from "react";
 import { AdminLayout } from "@/components/layout";
 import { FormSection, TextInput } from "@/components/form-controls";
 import { Button } from "@/components/shared";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export default function Footer() {
-  const { toast } = useToast();
   const [socials, setSocials] = useState([
     { platform: "Instagram", url: "https://instagram.com/minna", active: true },
     { platform: "Pinterest", url: "https://pinterest.com/minna", active: true },
@@ -21,7 +20,7 @@ export default function Footer() {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
-      toast({ title: "Footer settings saved", duration: 4000 });
+      toast.success("Footer settings saved");
     }, 600);
   };
 

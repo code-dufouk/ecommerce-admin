@@ -5,7 +5,12 @@ import { TextInput, Select } from "@/components/form-controls";
 import { StatusBadge, ConfirmDialog, Button } from "@/components/shared";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
 import { Edit2, Trash2, Check, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
+
+const STATUS_OPTIONS = [
+  { value: "Active", label: "Active" },
+  { value: "Inactive", label: "Inactive" },
+];
 
 export default function Categories() {
   const [categories, setCategories] = useState(MOCK_CATEGORIES);
@@ -13,7 +18,6 @@ export default function Categories() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: "", slug: "", status: "Active" });
-  const { toast } = useToast();
 
   const filteredCategories = categories.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -28,10 +32,10 @@ export default function Categories() {
       setCategories(categories.map(c =>
         c.id === "new" ? { id: String(Date.now()), ...editForm, count: 0 } : c
       ));
-      toast({ title: "Category created" });
+      toast.success("Category created");
     } else {
       setCategories(categories.map(c => c.id === editingId ? { ...c, ...editForm } : c));
-      toast({ title: "Category updated" });
+      toast.success("Category updated");
     }
     setEditingId(null);
   };
@@ -47,7 +51,7 @@ export default function Categories() {
   const handleDelete = () => {
     if (deleteId) {
       setCategories(categories.filter(c => c.id !== deleteId));
-      toast({ title: "Category deleted" });
+      toast.success("Category deleted");
       setDeleteId(null);
     }
   };
@@ -78,10 +82,11 @@ export default function Categories() {
       key: "status", 
       label: "Status",
       render: (row: any) => editingId === row.id ? (
-        <Select value={editForm.status} onChange={e => setEditForm({...editForm, status: e.target.value})}>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
-        </Select>
+        <Select
+          value={editForm.status}
+          onValueChange={value => setEditForm({...editForm, status: value})}
+          options={STATUS_OPTIONS}
+        />
       ) : <StatusBadge status={row.status} />
     },
     { 

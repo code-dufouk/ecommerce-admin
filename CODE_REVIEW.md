@@ -15,23 +15,37 @@ Vite + React 19 SPA · wouter (routing) · TanStack Query · Tailwind v4 · shad
 
 ## Severity summary
 
-| # | Severity | Finding | Files |
-|---|----------|---------|-------|
-| 1 | 🔴 Blocker | Variant editor loses all edits (uncontrolled inputs) | `variant-editor.tsx` |
-| 2 | 🔴 Blocker | Category "new" phantom row never cleaned up | `categories.tsx` |
-| 3 | 🔴 Blocker | Direct nested state mutation | `shipping-cards.tsx`, `footer.tsx` |
-| 4 | 🟠 Major | ~5,000 LOC dead shadcn/ui — pages use parallel custom set | `components/ui/*` |
-| 5 | 🟠 Major | TanStack Query mounted but never used | `App.tsx` |
-| 6 | 🟠 Major | Triple toast system + wrong defaults | `hooks/use-toast.ts`, `ui/toast.tsx`, `ui/sonner.tsx` |
-| 7 | 🟡 Composition | DataTable render-prop driven, columns rebuilt each render | `data-table.tsx` + all pages |
-| 8 | 🟡 Composition | ConfirmDialog reinvents Radix AlertDialog (no a11y) | `shared.tsx` |
-| 9 | 🟡 Composition | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
-| 10 | 🟡 Composition | Custom inputs cannot forward refs (RHF unusable) | `form-controls.tsx` |
-| 11 | 🟡 Maintainability | Pervasive `any`, no domain types | all pages |
-| 12 | 🟡 Maintainability | Design tokens ignored, hardcoded hex/sizes | all pages |
-| 13 | 🟡 Maintainability | Layout magic numbers (`240px`) duplicated 4× | `layout.tsx` +3 |
-| 14 | 🟡 Maintainability | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
-| 15 | 🟢 Minor | a11y/UX nits | various |
+Status: ✅ done · 🔶 partial · ⬜ open
+
+| # | Severity | Status | Finding | Files |
+|---|----------|--------|---------|-------|
+| 1 | 🔴 Blocker | ✅ | Variant editor loses all edits (uncontrolled inputs) | `variant-editor.tsx` |
+| 2 | 🔴 Blocker | ✅ | Category "new" phantom row never cleaned up | `categories.tsx` |
+| 3 | 🔴 Blocker | ✅ | Direct nested state mutation | `shipping-cards.tsx`, `footer.tsx` |
+| 4 | 🟠 Major | ✅ | Dead shadcn/ui vs custom set — migrated custom onto shadcn | `components/*` |
+| 5 | 🟠 Major | ⬜ | TanStack Query mounted but never used | `App.tsx` |
+| 6 | 🟠 Major | ✅ | Triple toast system — unified to sonner, radix toast deleted | `App.tsx`, pages |
+| 7 | 🟡 Composition | 🔶 | DataTable render-prop driven — now generic `Column<T>`, columns still inline | `data-table.tsx` + pages |
+| 8 | 🟡 Composition | ✅ | ConfirmDialog now built on Radix AlertDialog (focus trap/Esc/aria) | `shared.tsx` |
+| 9 | 🟡 Composition | ⬜ | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
+| 10 | 🟡 Composition | 🔶 | Inputs now shadcn (forward refs); RHF still not wired | `form-controls.tsx` |
+| 11 | 🟡 Maintainability | 🔶 | Pervasive `any` — DataTable generic done; domain models still missing | all pages |
+| 12 | 🟡 Maintainability | ⬜ | Design tokens ignored, hardcoded hex/sizes | all pages |
+| 13 | 🟡 Maintainability | ⬜ | Layout magic numbers (`240px`) duplicated 4× | `layout.tsx` +3 |
+| 14 | 🟡 Maintainability | ⬜ | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
+| 15 | 🟢 Minor | 🔶 | a11y/UX nits — search aria-label + Radix Select done | various |
+
+### Migration note (#4)
+
+Custom hand-rolled UI replaced by thin app wrappers that **compose shadcn/Radix** (one system):
+- `Button` → shadcn `Button` (legacy `primary/secondary/danger` names + `isLoading` mapped through)
+- `TextInput`/`TextArea` → shadcn `Input`/`Textarea` + `Label` (ref-forwarding, `aria-invalid`)
+- `Select` → Radix `Select` — **API changed**: native `onChange(e)` → `onValueChange(v)` + `options` prop
+- `FormSection` → shadcn `Card`; `StatusBadge` → `Badge`; `Breadcrumb` → compound `Breadcrumb`
+- `DataTable`/`TableToolbar` → shadcn `Table` + `Input`, now generic `DataTable<T>`
+- `ConfirmDialog` → Radix `AlertDialog`; toasts → `sonner`
+
+Bundle JS +75 kB gzip’d (real Radix a11y now shipped). Unused `ui/*` files (carousel, chart, menubar, sidebar…) remain tree-shaken — prune later if desired.
 
 ---
 

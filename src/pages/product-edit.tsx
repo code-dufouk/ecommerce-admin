@@ -3,14 +3,24 @@ import { useLocation, useParams } from "wouter";
 import { AdminLayout } from "@/components/layout";
 import { Breadcrumb, Button } from "@/components/shared";
 import { FormSection, TextInput, TextArea, Select, ImageUploader } from "@/components/form-controls";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { VariantEditor } from "@/components/variant-editor";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
+
+const STATUS_OPTIONS = [
+  { value: "Active", label: "Active" },
+  { value: "Draft", label: "Draft" },
+  { value: "Out of stock", label: "Out of stock" },
+];
+
+const CATEGORY_OPTIONS = [
+  { value: "Women", label: "Women" },
+  { value: "Men", label: "Men" },
+];
 
 export default function ProductEdit() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
-  const { toast } = useToast();
   const isNew = !id || id === "new";
 
   const existingProduct = !isNew ? MOCK_PRODUCTS.find(p => p.id === id) : null;
@@ -32,7 +42,7 @@ export default function ProductEdit() {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
-      toast({ title: "Product saved successfully", duration: 4000 });
+      toast.success("Product saved successfully");
       setLocation("/admin/products");
     }, 600);
   };
@@ -104,25 +114,20 @@ export default function ProductEdit() {
 
         <div className="flex-1 flex flex-col gap-8 lg:sticky lg:top-[88px] self-start">
           <FormSection title="Status">
-            <Select 
-              value={formData.status} 
-              onChange={e => setFormData({...formData, status: e.target.value})}
-            >
-              <option value="Active">Active</option>
-              <option value="Draft">Draft</option>
-              <option value="Out of stock">Out of stock</option>
-            </Select>
+            <Select
+              value={formData.status}
+              onValueChange={value => setFormData({...formData, status: value})}
+              options={STATUS_OPTIONS}
+            />
           </FormSection>
 
           <FormSection title="Organization">
-            <Select 
+            <Select
               label="Category"
-              value={formData.category} 
-              onChange={e => setFormData({...formData, category: e.target.value})}
-            >
-              <option value="Women">Women</option>
-              <option value="Men">Men</option>
-            </Select>
+              value={formData.category}
+              onValueChange={value => setFormData({...formData, category: value})}
+              options={CATEGORY_OPTIONS}
+            />
           </FormSection>
         </div>
       </div>

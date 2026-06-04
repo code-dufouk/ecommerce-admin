@@ -5,14 +5,13 @@ import { TableToolbar, DataTable } from "@/components/data-table";
 import { StatusBadge, ConfirmDialog } from "@/components/shared";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
 import { Edit2, Trash2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export default function Products() {
   const [products, setProducts] = useState(MOCK_PRODUCTS);
   const [search, setSearch] = useState("");
   const [, setLocation] = useLocation();
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const { toast } = useToast();
 
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -56,7 +55,7 @@ export default function Products() {
   const handleDelete = () => {
     if (deleteId) {
       setProducts(products.filter(p => p.id !== deleteId));
-      toast({ title: "Product deleted", duration: 4000 });
+      toast.success("Product deleted");
       setDeleteId(null);
     }
   };

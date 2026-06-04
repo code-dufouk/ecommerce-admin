@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { AdminLayout } from "@/components/layout";
 import { FormSection, TextInput, TextArea, Select } from "@/components/form-controls";
 import { Button } from "@/components/shared";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { Package, Banknote, Headset, ShieldCheck, Truck, Gift } from "lucide-react";
 
 const ICON_MAP: Record<string, React.ReactNode> = {
@@ -14,8 +14,9 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   Gift: <Gift size={20} />
 };
 
+const ICON_OPTIONS = Object.keys(ICON_MAP).map(key => ({ value: key, label: key }));
+
 export default function ShippingCards() {
-  const { toast } = useToast();
   const [cards, setCards] = useState([
     { id: 1, icon: "Truck", title: "Ship It Free", description: "On all orders over $150." },
     { id: 2, icon: "ShieldCheck", title: "Money-Back Guarantee", description: "30-day returns." },
@@ -29,7 +30,7 @@ export default function ShippingCards() {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
-      toast({ title: "Shipping cards saved", duration: 4000 });
+      toast.success("Shipping cards saved");
     }, 600);
   };
 
@@ -39,17 +40,14 @@ export default function ShippingCards() {
         {cards.map((card, idx) => (
           <FormSection key={card.id} title={`Card ${idx + 1}`}>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Select 
-                label="Icon" 
+              <Select
+                label="Icon"
                 value={card.icon}
-                onChange={(e) => {
-                  setCards(cards.map((c, i) => i === idx ? { ...c, icon: e.target.value } : c));
+                onValueChange={(value) => {
+                  setCards(cards.map((c, i) => i === idx ? { ...c, icon: value } : c));
                 }}
-              >
-                {Object.keys(ICON_MAP).map(key => (
-                  <option key={key} value={key}>{key}</option>
-                ))}
-              </Select>
+                options={ICON_OPTIONS}
+              />
               <div className="col-span-2">
                 <TextInput 
                   label="Title" 

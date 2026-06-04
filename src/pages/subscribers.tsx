@@ -4,14 +4,13 @@ import { TableToolbar, DataTable } from "@/components/data-table";
 import { ConfirmDialog, Button } from "@/components/shared";
 import { MOCK_SUBSCRIBERS } from "@/lib/mock-data";
 import { Trash2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { format } from "date-fns";
 
 export default function Subscribers() {
   const [subscribers, setSubscribers] = useState(MOCK_SUBSCRIBERS);
   const [search, setSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const { toast } = useToast();
 
   const filtered = subscribers.filter(s => s.email.toLowerCase().includes(search.toLowerCase()));
 
@@ -37,13 +36,13 @@ export default function Subscribers() {
   const handleDelete = () => {
     if (deleteId) {
       setSubscribers(subscribers.filter(s => s.id !== deleteId));
-      toast({ title: "Subscriber removed", duration: 4000 });
+      toast.success("Subscriber removed");
       setDeleteId(null);
     }
   };
 
   const handleExport = () => {
-    toast({ title: "CSV export started", duration: 3000 });
+    toast("CSV export started");
   };
 
   return (

@@ -1,96 +1,124 @@
 import React from "react";
 import { Link } from "wouter";
 import { Loader2 } from "lucide-react";
+import { Button as UIButton, type ButtonProps } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb as UIBreadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
-export function Button({ 
-  children, 
-  variant = "primary", 
-  className = "", 
+// Map the app's semantic variant names onto shadcn Button variants.
+const VARIANT_MAP = {
+  primary: "default",
+  secondary: "outline",
+  danger: "destructive",
+} as const;
+
+export function Button({
+  children,
+  variant = "primary",
   isLoading,
-  ...props 
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger", isLoading?: boolean }) {
-  const baseStyle = "h-[40px] px-5 rounded-sm text-[14px] font-medium inline-flex items-center justify-center transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
-  
-  const variants = {
-    primary: "bg-black text-white hover:bg-gray-800",
-    secondary: "bg-white text-black border border-black hover:bg-gray-50",
-    danger: "bg-[#d7373c] text-white hover:bg-red-700"
-  };
-
+  disabled,
+  ...props
+}: Omit<ButtonProps, "variant"> & {
+  variant?: keyof typeof VARIANT_MAP;
+  isLoading?: boolean;
+}) {
   return (
-    <button className={`${baseStyle} ${variants[variant]} ${className}`} disabled={isLoading || props.disabled} {...props}>
-      {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+    <UIButton variant={VARIANT_MAP[variant]} disabled={isLoading || disabled} {...props}>
+      {isLoading && <Loader2 className="animate-spin" />}
       {children}
-    </button>
+    </UIButton>
   );
 }
 
-export function StatusBadge({ status }: { status: string }) {
-  let style = "bg-[#e5e5e5] text-[#222222]";
-  
-  const lowerStatus = status.toLowerCase();
-  if (lowerStatus === "active" || lowerStatus === "in stock") {
-    style = "bg-[#027d48] text-white";
-  } else if (lowerStatus === "draft") {
-    style = "bg-[#ede735] text-black";
-  } else if (lowerStatus === "inactive" || lowerStatus === "out of stock") {
-    style = "bg-[#e5e5e5] text-[#222222]";
-  }
+const STATUS_STYLES: Record<string, string> = {
+  active: "bg-[#027d48] text-white border-transparent",
+  "in stock": "bg-[#027d48] text-white border-transparent",
+  draft: "bg-[#ede735] text-black border-transparent",
+};
 
+export function StatusBadge({ status }: { status: string }) {
+  const style = STATUS_STYLES[status.toLowerCase()] ?? "";
   return (
-    <span className={`inline-flex px-2.5 py-1 text-[14px] rounded-full whitespace-nowrap ${style}`}>
+    <Badge variant="secondary" className={cn("rounded-full px-2.5 py-1 text-sm", style)}>
       {status}
-    </span>
+    </Badge>
   );
 }
 
 export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
   return (
-    <div className="flex items-center text-[14px] text-[#696969] mb-6">
-      {items.map((item, index) => {
-        const isLast = index === items.length - 1;
-        return (
-          <React.Fragment key={index}>
-            {item.href && !isLast ? (
-              <Link href={item.href} className="hover:text-black transition-colors">
-                {item.label}
-              </Link>
-            ) : (
-              <span className={isLast ? "text-black font-medium" : ""}>{item.label}</span>
-            )}
-            {!isLast && <span className="px-2">/</span>}
-          </React.Fragment>
-        );
-      })}
-    </div>
+    <UIBreadcrumb className="mb-6">
+      <BreadcrumbList>
+        {items.map((item, index) => {
+          const isLast = index === items.length - 1;
+          return (
+            <React.Fragment key={index}>
+              <BreadcrumbItem>
+                {item.href && !isLast ? (
+                  <BreadcrumbLink asChild>
+                    <Link href={item.href}>{item.label}</Link>
+                  </BreadcrumbLink>
+                ) : (
+                  <BreadcrumbPage>{item.label}</BreadcrumbPage>
+                )}
+              </BreadcrumbItem>
+              {!isLast && <BreadcrumbSeparator />}
+            </React.Fragment>
+          );
+        })}
+      </BreadcrumbList>
+    </UIBreadcrumb>
   );
 }
 
-export function ConfirmDialog({ 
-  isOpen, 
-  title, 
-  body, 
-  onConfirm, 
-  onCancel 
-}: { 
-  isOpen: boolean; 
-  title: string; 
-  body: string; 
-  onConfirm: () => void; 
-  onCancel: () => void; 
+export function ConfirmDialog({
+  isOpen,
+  title,
+  body,
+  onConfirm,
+  onCancel,
+}: {
+  isOpen: boolean;
+  title: string;
+  body: string;
+  onConfirm: () => void;
+  onCancel: () => void;
 }) {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white max-w-[480px] w-full p-8 rounded-sm shadow-xl">
-        <h2 className="text-[20px] font-medium mb-4">{title}</h2>
-        <p className="text-[16px] text-[#222222] mb-8">{body}</p>
-        <div className="flex justify-end gap-4">
-          <Button variant="secondary" onClick={onCancel}>Cancel</Button>
-          <Button variant="danger" onClick={onConfirm}>Confirm</Button>
-        </div>
-      </div>
-    </div>
+    <AlertDialog open={isOpen} onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{body}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={onCancel}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={onConfirm}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            Confirm
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

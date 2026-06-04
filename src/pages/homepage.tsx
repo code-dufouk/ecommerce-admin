@@ -2,10 +2,9 @@ import React, { useState } from "react";
 import { AdminLayout } from "@/components/layout";
 import { FormSection, ImageUploader, TextInput } from "@/components/form-controls";
 import { Button } from "@/components/shared";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export default function Homepage() {
-  const { toast } = useToast();
   const [heroImage, setHeroImage] = useState<string[]>([]);
   const [heroUrl, setHeroUrl] = useState("/collections/new");
   
@@ -18,7 +17,7 @@ export default function Homepage() {
     setSaving(true);
     setTimeout(() => {
       setSaving(false);
-      toast({ title: "Homepage content saved", duration: 4000 });
+      toast.success("Homepage content saved");
     }, 600);
   };
 
