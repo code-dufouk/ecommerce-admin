@@ -133,7 +133,7 @@ export default function ProductEdit() {
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-[240px] right-0 h-[72px] bg-white border-t border-[#e5e5e5] px-8 flex items-center justify-end gap-4 z-20">
+      <div className="fixed bottom-0 left-sidebar right-0 h-[72px] bg-background border-t border-border px-8 flex items-center justify-end gap-4 z-20">
         <Button variant="secondary" onClick={() => setLocation("/admin/products")}>Cancel</Button>
         <Button onClick={handleSave} isLoading={saving}>Save Product</Button>
       </div>

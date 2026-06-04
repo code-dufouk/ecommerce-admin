@@ -30,8 +30,8 @@ Status: ✅ done · 🔶 partial · ⬜ open
 | 9 | 🟡 Composition | ⬜ | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
 | 10 | 🟡 Composition | 🔶 | Inputs now shadcn (forward refs); RHF still not wired | `form-controls.tsx` |
 | 11 | 🟡 Maintainability | ✅ | Domain types `Product`/`Category`/`Subscriber` in `lib/types.ts`; all `any` removed; `DataTable<T>` generic | all pages |
-| 12 | 🟡 Maintainability | ⬜ | Design tokens ignored, hardcoded hex/sizes | all pages |
-| 13 | 🟡 Maintainability | ⬜ | Layout magic numbers (`240px`) duplicated 4× | `layout.tsx` +3 |
+| 12 | 🟡 Maintainability | 🔶 | Hardcoded hex → semantic tokens (border/muted/foreground/destructive + new success/warning/price); font-size literals (`text-[14px]`) still raw | all pages |
+| 13 | 🟡 Maintainability | ✅ | `240px` → `--spacing-sidebar` token (`w-sidebar`/`ml-sidebar`/`left-sidebar`) | `layout.tsx` +3 |
 | 14 | 🟡 Maintainability | ⬜ | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
 | 15 | 🟢 Minor | 🔶 | a11y/UX nits — search aria-label + Radix Select done | various |
 

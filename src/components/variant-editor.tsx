@@ -58,9 +58,9 @@ export function VariantEditor() {
           <Label>Colors</Label>
           <div className="flex flex-wrap gap-2 mb-2">
             {colors.map(c => (
-              <span key={c} className="bg-[#f5f5f5] px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
+              <span key={c} className="bg-muted px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
                 {c}
-                <button onClick={() => setColors(colors.filter(x => x !== c))} className="text-[#696969] hover:text-black">
+                <button onClick={() => setColors(colors.filter(x => x !== c))} className="text-muted-foreground hover:text-foreground">
                   <Trash2 size={12} />
                 </button>
               </span>
@@ -77,9 +77,9 @@ export function VariantEditor() {
           <Label>Sizes</Label>
           <div className="flex flex-wrap gap-2 mb-2">
             {sizes.map(s => (
-              <span key={s} className="bg-[#f5f5f5] px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
+              <span key={s} className="bg-muted px-3 py-1 text-[13px] rounded-sm flex items-center gap-2">
                 {s}
-                <button onClick={() => setSizes(sizes.filter(x => x !== s))} className="text-[#696969] hover:text-black">
+                <button onClick={() => setSizes(sizes.filter(x => x !== s))} className="text-muted-foreground hover:text-foreground">
                   <Trash2 size={12} />
                 </button>
               </span>
@@ -94,40 +94,40 @@ export function VariantEditor() {
         </div>
       </div>
 
-      <div className="w-full bg-white border border-[#e5e5e5] rounded-sm overflow-hidden overflow-x-auto">
+      <div className="w-full bg-card border border-border rounded-sm overflow-hidden overflow-x-auto">
         <table className="w-full text-left min-w-[600px] border-collapse">
           <thead>
-            <tr className="bg-[#f5f5f5] border-b border-[#e5e5e5]">
-              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222]">Variant</th>
-              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222]">SKU</th>
-              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222] w-[120px]">Price</th>
-              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-[#222222] w-[120px]">Stock</th>
+            <tr className="bg-muted border-b border-border">
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-foreground">Variant</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-foreground">SKU</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-foreground w-[120px]">Price</th>
+              <th className="py-3 px-4 text-[13px] font-medium uppercase tracking-[0.04em] text-foreground w-[120px]">Stock</th>
             </tr>
           </thead>
           <tbody>
             {variants.map((v) => {
               const base: VariantFields = { sku: v.sku, price: v.price, stock: v.stock };
               return (
-              <tr key={v.key} className="border-b border-[#e5e5e5] last:border-0 hover:bg-gray-50 transition-colors">
+              <tr key={v.key} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors">
                 <td className="py-3 px-4 text-[14px]">
                   {v.color !== "Default" ? v.color : ""} {v.size !== "Default" ? v.size : ""}
                   {v.color === "Default" && v.size === "Default" ? "Default Variant" : ""}
                 </td>
                 <td className="py-3 px-4">
-                  <input type="text" value={v.sku} onChange={e => updateVariant(v.key, { sku: e.target.value }, base)} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                  <input type="text" value={v.sku} onChange={e => updateVariant(v.key, { sku: e.target.value }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
                 </td>
                 <td className="py-3 px-4">
-                  <input type="number" value={v.price} onChange={e => updateVariant(v.key, { price: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                  <input type="number" value={v.price} onChange={e => updateVariant(v.key, { price: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
                 </td>
                 <td className="py-3 px-4">
-                  <input type="number" value={v.stock} onChange={e => updateVariant(v.key, { stock: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-[#e5e5e5] rounded-sm text-[14px] focus:outline-none focus:border-black" />
+                  <input type="number" value={v.stock} onChange={e => updateVariant(v.key, { stock: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
                 </td>
               </tr>
               );
             })}
             {variants.length === 0 && (
               <tr>
-                <td colSpan={4} className="py-8 text-center text-[#696969] text-[14px]">No variants. Add options above.</td>
+                <td colSpan={4} className="py-8 text-center text-muted-foreground text-[14px]">No variants. Add options above.</td>
               </tr>
             )}
           </tbody>

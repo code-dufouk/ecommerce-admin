@@ -40,7 +40,7 @@ export default function Homepage() {
               onChange={e => setRibbonActive(e.target.checked)} 
               className="accent-black w-4 h-4"
             />
-            <label htmlFor="ribbonActive" className="text-[14px] text-[#222222]">Show ribbon on homepage</label>
+            <label htmlFor="ribbonActive" className="text-[14px] text-foreground">Show ribbon on homepage</label>
           </div>
           <div className="mt-4"><Button onClick={handleSave} isLoading={saving}>Save Section</Button></div>
         </FormSection>

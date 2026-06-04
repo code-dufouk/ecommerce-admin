@@ -99,15 +99,15 @@ export default function Categories() {
       label: "Actions",
       render: (row) => editingId === row.id ? (
         <div className="flex items-center gap-3">
-          <button onClick={handleSave} className="text-[#027d48] hover:opacity-80"><Check size={18} /></button>
-          <button onClick={handleCancel} className="text-[#d7373c] hover:opacity-80"><X size={18} /></button>
+          <button onClick={handleSave} className="text-success hover:opacity-80"><Check size={18} /></button>
+          <button onClick={handleCancel} className="text-destructive hover:opacity-80"><X size={18} /></button>
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <button onClick={() => handleEdit(row)} className="text-[#696969] hover:text-black">
+          <button onClick={() => handleEdit(row)} className="text-muted-foreground hover:text-foreground">
             <Edit2 size={16} />
           </button>
-          <button onClick={() => setDeleteId(row.id)} className="text-[#696969] hover:text-[#d7373c]">
+          <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive">
             <Trash2 size={16} />
           </button>
         </div>

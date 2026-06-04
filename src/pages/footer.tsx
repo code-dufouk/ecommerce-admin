@@ -64,7 +64,7 @@ export default function Footer() {
         </FormSection>
       </div>
 
-      <div className="fixed bottom-0 left-[240px] right-0 h-[72px] bg-white border-t border-[#e5e5e5] px-8 flex items-center justify-end z-20">
+      <div className="fixed bottom-0 left-sidebar right-0 h-[72px] bg-background border-t border-border px-8 flex items-center justify-end z-20">
         <Button onClick={handleSave} isLoading={saving}>Save Settings</Button>
       </div>
     </AdminLayout>

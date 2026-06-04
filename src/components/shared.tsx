@@ -49,9 +49,9 @@ export function Button({
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  active: "bg-[#027d48] text-white border-transparent",
-  "in stock": "bg-[#027d48] text-white border-transparent",
-  draft: "bg-[#ede735] text-black border-transparent",
+  active: "bg-success text-success-foreground border-transparent",
+  "in stock": "bg-success text-success-foreground border-transparent",
+  draft: "bg-warning text-warning-foreground border-transparent",
 };
 
 export function StatusBadge({ status }: { status: string }) {

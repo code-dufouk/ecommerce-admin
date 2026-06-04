@@ -40,6 +40,14 @@
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-destructive-border: var(--destructive-border);
 
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-price: hsl(var(--price));
+
+  --spacing-sidebar: 240px;
+
   --color-chart-1: hsl(var(--chart-1));
   --color-chart-2: hsl(var(--chart-2));
   --color-chart-3: hsl(var(--chart-3));
@@ -121,6 +129,13 @@
   --chart-3: 58 83% 57%;
   --chart-4: 0 0% 89.8%;
   --chart-5: 0 0% 41.2%;
+
+  /* Status semantics (brand) */
+  --success: 154 97% 25%;        /* #027d48 */
+  --success-foreground: 0 0% 100%;
+  --warning: 58 83% 57%;         /* #ede735 */
+  --warning-foreground: 0 0% 0%;
+  --price: 9 95% 62%;            /* #fa5d42 */
 
   --app-font-sans: 'Inter', sans-serif;
   --app-font-serif: Georgia, serif;

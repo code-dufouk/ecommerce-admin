@@ -27,7 +27,7 @@ export default function Subscribers() {
       key: "actions",
       label: "Actions",
       render: (row) => (
-        <button onClick={() => setDeleteId(row.id)} className="text-[#696969] hover:text-[#d7373c]">
+        <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive">
           <Trash2 size={16} />
         </button>
       )

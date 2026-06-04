@@ -21,7 +21,7 @@ export default function Products() {
       key: "image",
       label: "Image",
       render: (row) => (
-        <img src={row.image} alt={row.name} className="w-[48px] h-[48px] object-cover rounded-sm border border-[#e5e5e5]" />
+        <img src={row.image} alt={row.name} className="w-[48px] h-[48px] object-cover rounded-sm border border-border" />
       )
     },
     { key: "name", label: "Name" },
@@ -29,7 +29,7 @@ export default function Products() {
     {
       key: "price",
       label: "Price",
-      render: (row) => <span className="text-[#fa5d42]">${row.price}</span>
+      render: (row) => <span className="text-price">${row.price}</span>
     },
     { key: "stock", label: "Stock" },
     {
@@ -42,10 +42,10 @@ export default function Products() {
       label: "Actions",
       render: (row) => (
         <div className="flex items-center gap-3">
-          <Link href={`/admin/products/${row.id}/edit`} className="text-[#696969] hover:text-black transition-colors">
+          <Link href={`/admin/products/${row.id}/edit`} className="text-muted-foreground hover:text-foreground transition-colors">
             <Edit2 size={16} />
           </Link>
-          <button onClick={() => setDeleteId(row.id)} className="text-[#696969] hover:text-[#d7373c] transition-colors">
+          <button onClick={() => setDeleteId(row.id)} className="text-muted-foreground hover:text-destructive transition-colors">
             <Trash2 size={16} />
           </button>
         </div>
