@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { AdminLayout } from "@/components/layout";
-import { TableToolbar, DataTable } from "@/components/data-table";
+import { TableToolbar, DataTable, type Column } from "@/components/data-table";
 import { ConfirmDialog, Button } from "@/components/shared";
 import { MOCK_SUBSCRIBERS } from "@/lib/mock-data";
+import type { Subscriber } from "@/lib/types";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -14,18 +15,18 @@ export default function Subscribers() {
 
   const filtered = subscribers.filter(s => s.email.toLowerCase().includes(search.toLowerCase()));
 
-  const columns = [
+  const columns: Column<Subscriber>[] = [
     { key: "email", label: "Email" },
-    { 
-      key: "subscribedAt", 
+    {
+      key: "subscribedAt",
       label: "Subscribed At",
-      render: (row: any) => format(new Date(row.subscribedAt), "MMM d, yyyy")
+      render: (row) => format(new Date(row.subscribedAt), "MMM d, yyyy")
     },
     { key: "source", label: "Source" },
-    { 
-      key: "actions", 
+    {
+      key: "actions",
       label: "Actions",
-      render: (row: any) => (
+      render: (row) => (
         <button onClick={() => setDeleteId(row.id)} className="text-[#696969] hover:text-[#d7373c]">
           <Trash2 size={16} />
         </button>

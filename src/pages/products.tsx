@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { AdminLayout } from "@/components/layout";
-import { TableToolbar, DataTable } from "@/components/data-table";
+import { TableToolbar, DataTable, type Column } from "@/components/data-table";
 import { StatusBadge, ConfirmDialog } from "@/components/shared";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import type { Product } from "@/lib/types";
 import { Edit2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,31 +16,31 @@ export default function Products() {
 
   const filteredProducts = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()));
 
-  const columns = [
-    { 
-      key: "image", 
+  const columns: Column<Product>[] = [
+    {
+      key: "image",
       label: "Image",
-      render: (row: any) => (
+      render: (row) => (
         <img src={row.image} alt={row.name} className="w-[48px] h-[48px] object-cover rounded-sm border border-[#e5e5e5]" />
       )
     },
     { key: "name", label: "Name" },
     { key: "category", label: "Category" },
-    { 
-      key: "price", 
+    {
+      key: "price",
       label: "Price",
-      render: (row: any) => <span className="text-[#fa5d42]">${row.price}</span>
+      render: (row) => <span className="text-[#fa5d42]">${row.price}</span>
     },
     { key: "stock", label: "Stock" },
-    { 
-      key: "status", 
+    {
+      key: "status",
       label: "Status",
-      render: (row: any) => <StatusBadge status={row.status} />
+      render: (row) => <StatusBadge status={row.status} />
     },
-    { 
-      key: "actions", 
+    {
+      key: "actions",
       label: "Actions",
-      render: (row: any) => (
+      render: (row) => (
         <div className="flex items-center gap-3">
           <Link href={`/admin/products/${row.id}/edit`} className="text-[#696969] hover:text-black transition-colors">
             <Edit2 size={16} />

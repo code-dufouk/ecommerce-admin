@@ -6,6 +6,7 @@ import { FormSection, TextInput, TextArea, Select, ImageUploader } from "@/compo
 import { toast } from "sonner";
 import { VariantEditor } from "@/components/variant-editor";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import type { ProductStatus } from "@/lib/types";
 
 const STATUS_OPTIONS = [
   { value: "Active", label: "Active" },
@@ -116,7 +117,7 @@ export default function ProductEdit() {
           <FormSection title="Status">
             <Select
               value={formData.status}
-              onValueChange={value => setFormData({...formData, status: value})}
+              onValueChange={value => setFormData({...formData, status: value as ProductStatus})}
               options={STATUS_OPTIONS}
             />
           </FormSection>

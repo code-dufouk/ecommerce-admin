@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { AdminLayout } from "@/components/layout";
-import { TableToolbar, DataTable } from "@/components/data-table";
+import { TableToolbar, DataTable, type Column } from "@/components/data-table";
 import { TextInput, Select } from "@/components/form-controls";
-import { StatusBadge, ConfirmDialog, Button } from "@/components/shared";
+import { StatusBadge, ConfirmDialog } from "@/components/shared";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
+import type { Category, CategoryStatus } from "@/lib/types";
 import { Edit2, Trash2, Check, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -17,11 +18,15 @@ export default function Categories() {
   const [search, setSearch] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState({ name: "", slug: "", status: "Active" });
+  const [editForm, setEditForm] = useState<{ name: string; slug: string; status: CategoryStatus }>({
+    name: "",
+    slug: "",
+    status: "Active",
+  });
 
   const filteredCategories = categories.filter(c => c.name.toLowerCase().includes(search.toLowerCase()));
 
-  const handleEdit = (category: any) => {
+  const handleEdit = (category: Category) => {
     setEditingId(category.id);
     setEditForm({ name: category.name, slug: category.slug, status: category.status });
   };
@@ -56,43 +61,43 @@ export default function Categories() {
     }
   };
 
-  const columns = [
-    { 
-      key: "name", 
+  const columns: Column<Category>[] = [
+    {
+      key: "name",
       label: "Name",
-      render: (row: any) => editingId === row.id ? (
-        <TextInput 
-          value={editForm.name} 
-          onChange={e => setEditForm({...editForm, name: e.target.value, slug: e.target.value.toLowerCase().replace(/\s+/g, '-')})} 
+      render: (row) => editingId === row.id ? (
+        <TextInput
+          value={editForm.name}
+          onChange={e => setEditForm({...editForm, name: e.target.value, slug: e.target.value.toLowerCase().replace(/\s+/g, '-')})}
         />
       ) : row.name
     },
-    { 
-      key: "slug", 
+    {
+      key: "slug",
       label: "Slug",
-      render: (row: any) => editingId === row.id ? (
-        <TextInput 
-          value={editForm.slug} 
-          onChange={e => setEditForm({...editForm, slug: e.target.value})} 
+      render: (row) => editingId === row.id ? (
+        <TextInput
+          value={editForm.slug}
+          onChange={e => setEditForm({...editForm, slug: e.target.value})}
         />
       ) : row.slug
     },
     { key: "count", label: "Product Count" },
-    { 
-      key: "status", 
+    {
+      key: "status",
       label: "Status",
-      render: (row: any) => editingId === row.id ? (
+      render: (row) => editingId === row.id ? (
         <Select
           value={editForm.status}
-          onValueChange={value => setEditForm({...editForm, status: value})}
+          onValueChange={value => setEditForm({...editForm, status: value as CategoryStatus})}
           options={STATUS_OPTIONS}
         />
       ) : <StatusBadge status={row.status} />
     },
-    { 
-      key: "actions", 
+    {
+      key: "actions",
       label: "Actions",
-      render: (row: any) => editingId === row.id ? (
+      render: (row) => editingId === row.id ? (
         <div className="flex items-center gap-3">
           <button onClick={handleSave} className="text-[#027d48] hover:opacity-80"><Check size={18} /></button>
           <button onClick={handleCancel} className="text-[#d7373c] hover:opacity-80"><X size={18} /></button>

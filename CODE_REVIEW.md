@@ -29,7 +29,7 @@ Status: ✅ done · 🔶 partial · ⬜ open
 | 8 | 🟡 Composition | ✅ | ConfirmDialog now built on Radix AlertDialog (focus trap/Esc/aria) | `shared.tsx` |
 | 9 | 🟡 Composition | ⬜ | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
 | 10 | 🟡 Composition | 🔶 | Inputs now shadcn (forward refs); RHF still not wired | `form-controls.tsx` |
-| 11 | 🟡 Maintainability | 🔶 | Pervasive `any` — DataTable generic done; domain models still missing | all pages |
+| 11 | 🟡 Maintainability | ✅ | Domain types `Product`/`Category`/`Subscriber` in `lib/types.ts`; all `any` removed; `DataTable<T>` generic | all pages |
 | 12 | 🟡 Maintainability | ⬜ | Design tokens ignored, hardcoded hex/sizes | all pages |
 | 13 | 🟡 Maintainability | ⬜ | Layout magic numbers (`240px`) duplicated 4× | `layout.tsx` +3 |
 | 14 | 🟡 Maintainability | ⬜ | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
