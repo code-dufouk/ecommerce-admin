@@ -15,7 +15,7 @@ Vite + React 19 SPA · wouter (routing) · TanStack Query · Tailwind v4 · shad
 
 ## Severity summary
 
-Status: ✅ done · 🔶 partial · ⬜ open
+Status: ✅ done · 🔶 partial · ⏸ deferred (by decision) · ⬜ open
 
 | # | Severity | Status | Finding | Files |
 |---|----------|--------|---------|-------|
@@ -23,11 +23,11 @@ Status: ✅ done · 🔶 partial · ⬜ open
 | 2 | 🔴 Blocker | ✅ | Category "new" phantom row never cleaned up | `categories.tsx` |
 | 3 | 🔴 Blocker | ✅ | Direct nested state mutation | `shipping-cards.tsx`, `footer.tsx` |
 | 4 | 🟠 Major | ✅ | Dead shadcn/ui vs custom set — migrated custom onto shadcn | `components/*` |
-| 5 | 🟠 Major | ⬜ | TanStack Query mounted but never used | `App.tsx` |
+| 5 | 🟠 Major | ⏸ | TanStack Query mounted but never used — kept as the API seam (see below) | `App.tsx` |
 | 6 | 🟠 Major | ✅ | Triple toast system — unified to sonner, radix toast deleted | `App.tsx`, pages |
 | 7 | 🟡 Composition | 🔶 | DataTable render-prop driven — now generic `Column<T>`, columns still inline | `data-table.tsx` + pages |
 | 8 | 🟡 Composition | ✅ | ConfirmDialog now built on Radix AlertDialog (focus trap/Esc/aria) | `shared.tsx` |
-| 9 | 🟡 Composition | ⬜ | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
+| 9 | 🟡 Composition | ⏸ | `ImageUploader` `multiple` boolean prop — deferred with the real uploader (see below) | `form-controls.tsx` |
 | 10 | 🟡 Composition | 🔶 | Inputs now shadcn (forward refs); RHF still not wired | `form-controls.tsx` |
 | 11 | 🟡 Maintainability | ✅ | Domain types `Product`/`Category`/`Subscriber` in `lib/types.ts`; all `any` removed; `DataTable<T>` generic | all pages |
 | 12 | 🟡 Maintainability | 🔶 | Hardcoded hex → semantic tokens (border/muted/foreground/destructive + new success/warning/price); font-size literals (`text-[14px]`) still raw | all pages |
@@ -46,6 +46,45 @@ Custom hand-rolled UI replaced by thin app wrappers that **compose shadcn/Radix*
 - `ConfirmDialog` → Radix `AlertDialog`; toasts → `sonner`
 
 Bundle JS +75 kB gzip’d (real Radix a11y now shipped). Unused `ui/*` files (carousel, chart, menubar, sidebar…) remain tree-shaken — prune later if desired.
+
+---
+
+## Resolution log
+
+Work landed on branch `fix/review-blockers`, one commit per concern:
+
+| Commit | Covers |
+|--------|--------|
+| `c1ee5ef` | App import + blocker fixes #1–3 |
+| `7581f68` | Remove Replit monorepo scaffold |
+| `960e5d0` | Migrate custom UI → shadcn/Radix (#4, #6, #8) |
+| `236258f` | Domain types, remove all `any` (#11) |
+| `4d17196` | Color + sidebar-width tokens (#12, #13) |
+| `5a321d7` | Rebrand MINNA → Delzy (#14) |
+
+All states verified after each step: `tsc --noEmit` exit 0, `vite build` passes.
+
+## What was deliberately left (and why)
+
+These are **intentional deferrals**, not misses — each is tied to work that does not exist yet (a real backend) or is low-value churn.
+
+- **#5 — TanStack Query kept as the API seam.** `QueryClientProvider` stays mounted in `App.tsx` though no `useQuery`/`useMutation` exists. The app is 100% mock data (`useState(MOCK_*)`); current "saves/deletes" mutate local state only and reset on reload. When a real API lands, replace the mock `useState` in each page with `useQuery` for reads and `useMutation` + `invalidateQueries` for writes. Removing it now would only mean re-adding it later.
+
+- **#9 — `ImageUploader` `multiple` boolean kept.** Deferred together with the real uploader. The component is currently a **mock**: it ignores the dropped/selected file and inserts one hardcoded Unsplash URL (`handleDrop` never reads `e.dataTransfer.files`; the click path fakes a drag event). A real version needs a hidden `<input type="file">`, reading `dataTransfer.files`, and an upload endpoint (storage → returned URL). Splitting `multiple` into explicit `ImageGallery` / `ImageField` variants is best done in that same pass.
+
+- **#7 — DataTable column defs still inline.** Now type-safe (`Column<T>`) and generic; columns are still rebuilt inline each render (cheap at this data size). Memoize or move to a compound `<Table.Column>` API only if tables grow large.
+
+- **#10 — RHF not wired.** Inputs are now shadcn (forward refs, so `react-hook-form` *could* register them), but forms still use manual `useState`. `react-hook-form` + `@hookform/resolvers` + `zod` are installed and unused — wire them (with `zod` schemas) when forms gain real validation, or drop the deps.
+
+- **#12 — font-size literals.** Hex colors are tokenized; raw font-size utilities (`text-[14px]`, `text-[13px]`) remain. Low value, visual-regression risk — left for a dedicated typography-scale pass.
+
+- **Unused `ui/*` shadcn files** (carousel, chart, menubar, sidebar, …) remain in the repo. Tree-shaken out of the bundle, so zero runtime cost; prune for repo tidiness whenever convenient.
+
+### Suggested next steps (when backend work begins)
+1. Define API client + `zod` schemas for `Product` / `Category` / `Subscriber`.
+2. Swap page `useState(MOCK_*)` → `useQuery` / `useMutation` (activates #5).
+3. Build the real `ImageUploader` + split into explicit variants (closes #9).
+4. Wire `react-hook-form` + `zod` on `product-edit` and the content forms (closes #10).
 
 ---
 
