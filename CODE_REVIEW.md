@@ -1,0 +1,181 @@
+# delzy-admin — Code Review
+
+**Reviewer:** Frontend tech lead
+**Date:** 2026-06-04
+**Scope:** Full `src/` review, focus on React composition patterns + correctness.
+**Reference standards:** [vercel-composition-patterns], [vercel-react-best-practices].
+
+## Stack
+
+Vite + React 19 SPA · wouter (routing) · TanStack Query · Tailwind v4 · shadcn/ui · react-hook-form + zod (installed).
+
+**Important:** No backend. All data is `useState(MOCK_*)`. No async/data-fetching layer yet — so RSC, server-side, and waterfall rules do not apply. Findings center on composition, correctness, and dead weight.
+
+---
+
+## Severity summary
+
+| # | Severity | Finding | Files |
+|---|----------|---------|-------|
+| 1 | 🔴 Blocker | Variant editor loses all edits (uncontrolled inputs) | `variant-editor.tsx` |
+| 2 | 🔴 Blocker | Category "new" phantom row never cleaned up | `categories.tsx` |
+| 3 | 🔴 Blocker | Direct nested state mutation | `shipping-cards.tsx`, `footer.tsx` |
+| 4 | 🟠 Major | ~5,000 LOC dead shadcn/ui — pages use parallel custom set | `components/ui/*` |
+| 5 | 🟠 Major | TanStack Query mounted but never used | `App.tsx` |
+| 6 | 🟠 Major | Triple toast system + wrong defaults | `hooks/use-toast.ts`, `ui/toast.tsx`, `ui/sonner.tsx` |
+| 7 | 🟡 Composition | DataTable render-prop driven, columns rebuilt each render | `data-table.tsx` + all pages |
+| 8 | 🟡 Composition | ConfirmDialog reinvents Radix AlertDialog (no a11y) | `shared.tsx` |
+| 9 | 🟡 Composition | `ImageUploader` `multiple` boolean prop | `form-controls.tsx` |
+| 10 | 🟡 Composition | Custom inputs cannot forward refs (RHF unusable) | `form-controls.tsx` |
+| 11 | 🟡 Maintainability | Pervasive `any`, no domain types | all pages |
+| 12 | 🟡 Maintainability | Design tokens ignored, hardcoded hex/sizes | all pages |
+| 13 | 🟡 Maintainability | Layout magic numbers (`240px`) duplicated 4× | `layout.tsx` +3 |
+| 14 | 🟡 Maintainability | "MINNA" branding leftover | `layout.tsx`, `footer.tsx` |
+| 15 | 🟢 Minor | a11y/UX nits | various |
+
+---
+
+## 🔴 Blockers
+
+### 1. Variant editor loses all edits — `variant-editor.tsx:104-110`
+
+Inputs use `defaultValue` (uncontrolled). SKU/price/stock edits never enter state. User edits a variant → save → data lost. Generated `variants` array is also derived in render and never persisted.
+
+Also `key={i}` (index keys, line 97) + uncontrolled inputs → input state misaligns when colors/sizes change.
+
+**Fix:** Lift `variants` to state. Controlled inputs. Stable keys (e.g. `` `${v.color}-${v.size}` ``).
+
+### 2. Category "new" phantom row never cleaned up — `categories.tsx:103-107, 82, 27`
+
+"+ New Category" (line 103) injects a fake row `{ id: "new", ... }` into `categories` state.
+- **Cancel** (line 82, `setEditingId(null)`) leaves the empty phantom row in the table permanently.
+- **Save** (line 27) *appends* a real row but never removes the phantom → duplicate row.
+
+**Fix:** Keep the draft separate from the list, or filter `id === "new"` out on both cancel and save.
+
+### 3. Direct nested state mutation — `shipping-cards.tsx:46-48, 60-62, 71-73`; `footer.tsx:40-42, 51-53`
+
+```js
+const newCards = [...cards];          // shallow copy — array is new, objects are NOT
+newCards[idx].icon = e.target.value;  // mutates the object still referenced by old state
+setCards(newCards);
+```
+
+Spread copies the array but nested objects keep the same reference → mutating previous state in place. Works by luck today (setState forces rerender), breaks under StrictMode / concurrent / `memo`. Violates immutability.
+
+**Fix:**
+```js
+setCards(cards.map((c, i) => i === idx ? { ...c, icon: val } : c));
+```
+
+---
+
+## 🟠 Major — architecture & wiring
+
+### 4. ~5,000 LOC dead shadcn/ui — `components/ui/*`
+
+60 files in `components/ui/`. Pages import **zero** of them (only `not-found.tsx` does). Pages instead use a parallel hand-rolled set: `shared.tsx`, `form-controls.tsx`, `data-table.tsx`.
+
+Result: two button impls, two table impls, two dialog systems, two form systems. Every heavy dep (radix ×25, embla, recharts, cmdk, vaul, framer-motion) exists only to feed dead components.
+
+**Decision needed:** shadcn/ui **or** custom set — delete the other. Tree-shaking keeps dead code out of the bundle, but it remains maintenance + dependency-surface cost.
+
+### 5. TanStack Query mounted but never used — `App.tsx:15,43`
+
+`QueryClientProvider` wraps the app, but there is **no `useQuery`/`useMutation` anywhere**. All data is `useState(MOCK_*)`.
+
+**Action:** This is the correct path for the real data layer — wire the API through it, or remove until needed.
+
+### 6. Triple toast system — `hooks/use-toast.ts`, `ui/toast.tsx`/`toaster.tsx`, `ui/sonner.tsx`
+
+Three toast implementations coexist. `ui/sonner.tsx` is dead. `use-toast.ts` defaults are shadcn boilerplate and likely wrong for an admin:
+- `TOAST_LIMIT = 1` (only one toast at a time)
+- `TOAST_REMOVE_DELAY = 1000000` (~16 min before removal)
+
+**Fix:** Pick one (sonner is the modern choice), delete the rest, set sane limits/timeouts.
+
+---
+
+## 🟡 Composition patterns (explicit review focus)
+
+### 7. `patterns-children-over-render-props` — DataTable render-prop driven — `data-table.tsx:50`
+
+Columns carry `render?: (row) => ReactNode`. Config-table is defensible, but:
+- Every page redefines `columns` inline each render (`products.tsx:19`, `categories.tsx:44`, `subscribers.tsx:18`) → new array every render, unmemoized.
+- `categories` columns close over `editForm`/`editingId` → tight coupling between table config and page state.
+
+**Fix:** Compound `<Table.Column>` children, or at minimum hoist/memoize column defs.
+
+### 8. `architecture-compound-components` — ConfirmDialog reinvents Radix — `shared.tsx:69`
+
+Hand-rolled modal: no focus trap, no Esc handler, no `role="dialog"`, no aria, no scroll-lock. `ui/alert-dialog.tsx` (Radix) already ships and provides all of these.
+
+**Fix:** Replace with the existing Radix AlertDialog.
+
+### 9. `patterns-explicit-variants` — `ImageUploader` `multiple` boolean — `form-controls.tsx:67`
+
+Boolean toggles single vs multi behavior. Minor. (Contrast: `Button` variant at `shared.tsx:11` is done correctly — string union, not booleans. Use as the model.)
+
+### 10. `react19-no-forwardref` — custom inputs cannot take refs — `form-controls.tsx:26,39,52`
+
+`TextInput`/`TextArea`/`Select` spread props but never forward `ref`. `react-hook-form` + `@hookform/resolvers` are installed; `register()` needs the ref. Forms currently use manual `useState` (`product-edit.tsx:18`).
+
+**Fix (React 19):** accept `ref` as a normal prop and forward it; then wire RHF — or drop the RHF deps.
+
+---
+
+## 🟡 Maintainability
+
+### 11. Pervasive `any`, no domain types
+
+`data: any[]`, `render: (row: any)` (`data-table.tsx:50`), `handleEdit(category: any)` (`categories.tsx:20`). No `Product`/`Category`/`Subscriber` types.
+
+**Fix:** Define domain models, make `DataTable<T>` generic. Single biggest long-term cost for client handoff.
+
+### 12. Design tokens ignored
+
+`index.css` defines 162 CSS-variable lines (shadcn theme), but pages hardcode hex:
+
+| hex | count |
+|-----|-------|
+| `#e5e5e5` | 28 |
+| `#696969` | 14 |
+| `#d7373c` | 11 |
+| `#222222` | 10 |
+| `#f5f5f5` | 8 |
+
+Plus magic font sizes (`text-[14px]`) throughout. No theming possible.
+
+**Fix:** Map to Tailwind tokens / CSS vars.
+
+### 13. Layout magic numbers duplicated — `layout.tsx:53`, `product-edit.tsx:130`, `shipping-cards.tsx:80`, `footer.tsx:72`
+
+Sidebar width `240px` hardcoded as `ml-[240px]` / `left-[240px]` in 4 files. Change once = break three.
+
+**Fix:** Token / CSS var (e.g. `--sidebar-w`).
+
+### 14. "MINNA" branding leftover — `layout.tsx:19`, `footer.tsx:17`
+
+Logo and copyright say "MINNA"; project is delzy-admin. Template residue — confirm intended brand with client.
+
+---
+
+## 🟢 Minor
+
+- `form-controls.tsx:88` — ImageUploader click fires a synthetic drag event; works for mock only. Replace with real `<input type=file>` when wiring uploads.
+- `data-table.tsx:24` — search input has no `aria-label`.
+- `product-edit.tsx:55-61` — editing name overwrites a manually-edited slug.
+- `footer.tsx:47` — checkbox not associated with a `<label htmlFor>` (uses sibling `<span>`).
+
+---
+
+## Recommended order of work
+
+1. **Blockers (#1–3)** — data loss/corruption. One focused PR.
+2. **Component strategy (#4)** — shadcn vs custom. Removes ~5k LOC + half the deps.
+3. **Domain types (#11)** — generic `DataTable<T>`.
+4. **Data layer (#5)** — wire react-query to API or remove.
+5. **Polish** — tokens (#12/13), single toast (#6), Radix dialog (#8).
+
+[vercel-composition-patterns]: https://github.com/vercel-labs (skill: vercel-composition-patterns)
+[vercel-react-best-practices]: https://github.com/vercel-labs (skill: vercel-react-best-practices)
