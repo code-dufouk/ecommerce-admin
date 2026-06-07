@@ -45,6 +45,12 @@
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
   --color-price: hsl(var(--price));
+  --color-surface-alt: hsl(var(--surface-alt));
+  --color-success-bg: hsl(var(--success-bg));
+  --color-danger-bg: hsl(var(--danger-bg));
+  --color-warning-bg: hsl(var(--warning-bg));
+  --color-info: hsl(var(--info));
+  --color-info-bg: hsl(var(--info-bg));
 
   --spacing-sidebar: 220px;
 
@@ -88,42 +94,58 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 0 0% 100%;
-  --foreground: 0 0% 13.3%;
-  --border: 0 0% 89.8%;
-  --card: 0 0% 100%;
-  --card-foreground: 0 0% 13.3%;
-  --card-border: 0 0% 89.8%;
+  --background: 48 24% 96%;        /* #F7F6F2 off-white page bg */
+  --foreground: 202 36% 9%;        /* #0F1A20 */
+  --border: 48 15% 87%;            /* #E2E0D8 warm gray */
+  --card: 0 0% 100%;               /* #FFFFFF */
+  --card-foreground: 202 36% 9%;   /* #0F1A20 */
+  --card-border: 48 15% 87%;       /* #E2E0D8 */
 
-  --sidebar: 0 0% 0%;
+  --sidebar: 202 76% 13%;          /* #08283B navy */
   --sidebar-foreground: 0 0% 100%;
-  --sidebar-border: 0 0% 0%;
-  --sidebar-primary: 0 0% 100%;
-  --sidebar-primary-foreground: 0 0% 0%;
-  --sidebar-accent: 0 0% 13.3%;
+  --sidebar-border: 202 76% 13%;
+  --sidebar-primary: 21 100% 50%;  /* #FF5A00 orange — active marker */
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 203 66% 17%;   /* #0F3349 navy-2 */
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-ring: 0 0% 89.8%;
+  --sidebar-ring: 48 15% 87%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 13.3%;
-  --popover-border: 0 0% 89.8%;
+  --popover-foreground: 202 36% 9%;
+  --popover-border: 48 15% 87%;
 
-  --primary: 0 0% 0%;
+  --primary: 21 100% 50%;          /* #FF5A00 orange */
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 100%;
-  --secondary-foreground: 0 0% 0%;
+  --secondary-foreground: 202 36% 9%;
 
-  --muted: 0 0% 96.1%;
-  --muted-foreground: 0 0% 41.2%;
+  --muted: 48 24% 96%;             /* #F7F6F2 */
+  --muted-foreground: 202 11% 40%; /* #5A6870 */
 
-  --accent: 0 0% 96.1%;
-  --accent-foreground: 0 0% 13.3%;
+  --accent: 48 24% 96%;
+  --accent-foreground: 202 36% 9%;
 
-  --destructive: 358 62% 52.9%;
+  --destructive: 0 57% 41%;        /* #A32D2D */
   --destructive-foreground: 0 0% 100%;
 
-  --input: 0 0% 89.8%;
-  --ring: 0 0% 0%;
+  --input: 48 15% 87%;             /* #E2E0D8 */
+  --ring: 21 100% 50%;             /* #FF5A00 — focus rings are orange */
+
+  /* Status semantics */
+  --success: 145 61% 26%;          /* #1A6B3C */
+  --success-foreground: 0 0% 100%;
+  --warning: 36 100% 24%;          /* #7A4A00 */
+  --warning-foreground: 0 0% 100%;
+  --price: 21 100% 50%;            /* orange */
+
+  /* Validata semantic surfaces */
+  --surface-alt: 14 100% 98%;      /* #FFF8F6 zebra rows, hover surface */
+  --success-bg: 86 47% 91%;        /* #EAF3DE */
+  --danger-bg: 0 74% 95%;          /* #FCEBEB */
+  --warning-bg: 41 91% 91%;        /* #FDF0D5 */
+  --info: 207 26% 37%;             /* #466177 category chip text */
+  --info-bg: 208 100% 90%;         /* #CAE6FF category chip bg */
+  --border-soft: rgba(226,224,216,0.5);
 
   --chart-1: 154 97% 25%;
   --chart-2: 9 95% 62%;
@@ -131,27 +153,28 @@
   --chart-4: 0 0% 89.8%;
   --chart-5: 0 0% 41.2%;
 
-  /* Status semantics (brand) */
-  --success: 154 97% 25%;        /* #027d48 */
-  --success-foreground: 0 0% 100%;
-  --warning: 58 83% 57%;         /* #ede735 */
-  --warning-foreground: 0 0% 0%;
-  --price: 9 95% 62%;            /* #fa5d42 */
-
   --app-font-sans: 'Inter', sans-serif;
   --app-font-display: 'Poppins', sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'JetBrains Mono', monospace;
   --radius: 0.125rem; /* 2px */
+  --radius-card: 6px;
+  --radius-modal: 8px;
 
-  --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-sm: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-md: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 2px 4px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-lg: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 4px 6px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 8px 10px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-2xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
+  --shadow-2xs: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-lg: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-xl: 0 8px 28px -4px rgba(8,40,59,0.22);
+  --shadow-2xl: 0 8px 28px -4px rgba(8,40,59,0.22);
+
+  /* Validata named shadows */
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-hover: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-pop: 0 8px 28px -4px rgba(8,40,59,0.22);
+  --ring-focus: 0 0 0 3px rgba(255,90,0,0.22);
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
@@ -239,14 +262,22 @@
   --chart-4: 0 0% 89.8%;
   --chart-5: 0 0% 41.2%;
 
-  --shadow-2xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-xs: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-sm: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 1px 2px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-md: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 2px 4px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-lg: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 4px 6px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00), 0px 8px 10px -1px hsl(202.8169 89.1213% 53.1373% / 0.00);
-  --shadow-2xl: 0px 2px 0px 0px hsl(202.8169 89.1213% 53.1373% / 0.00);
+  --shadow-2xs: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-lg: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-xl: 0 8px 28px -4px rgba(8,40,59,0.22);
+  --shadow-2xl: 0 8px 28px -4px rgba(8,40,59,0.22);
+
+  /* Validata named shadows */
+  --shadow-card: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-hover: 0 4px 16px rgba(8,40,59,0.11);
+  --shadow-pop: 0 8px 28px -4px rgba(8,40,59,0.22);
+  --ring-focus: 0 0 0 3px rgba(255,90,0,0.22);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
 }
 
 @layer base {
