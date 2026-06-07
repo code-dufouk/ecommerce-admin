@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Products from "@/pages/products";
 import ProductEdit from "@/pages/product-edit";
 import Categories from "@/pages/categories";
+import Variants from "@/pages/variants";
 import Homepage from "@/pages/homepage";
 import ShippingCards from "@/pages/shipping-cards";
 import Footer from "@/pages/footer";
@@ -27,6 +28,7 @@ function Router() {
       <Route path="/admin/products" component={Products} />
       <Route path="/admin/products/new" component={ProductEdit} />
       <Route path="/admin/products/:id/edit" component={ProductEdit} />
+      <Route path="/admin/products/:id/variants" component={Variants} />
       <Route path="/admin/categories" component={Categories} />
       <Route path="/admin/homepage" component={Homepage} />
       <Route path="/admin/shipping-cards" component={ShippingCards} />

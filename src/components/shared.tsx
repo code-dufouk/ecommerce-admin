@@ -52,6 +52,8 @@ const STATUS_STYLES: Record<string, string> = {
   active: "bg-success text-success-foreground border-transparent",
   "in stock": "bg-success text-success-foreground border-transparent",
   draft: "bg-warning text-warning-foreground border-transparent",
+  "out of stock": "bg-destructive text-destructive-foreground border-transparent",
+  inactive: "bg-muted text-muted-foreground border-transparent",
 };
 
 export function StatusBadge({ status }: { status: string }) {

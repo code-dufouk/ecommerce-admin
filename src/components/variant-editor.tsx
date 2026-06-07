@@ -1,18 +1,46 @@
-import React, { useState } from "react";
+import React, { useState, forwardRef, useImperativeHandle } from "react";
 import { Label, TextInput } from "./form-controls";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "./shared";
 
 type VariantFields = { sku: string; price: number; stock: number };
 
 const variantKey = (color: string, size: string) => `${color}__${size}`;
 
-export function VariantEditor() {
-  const [colors, setColors] = useState<string[]>(["Black", "White"]);
-  const [sizes, setSizes] = useState<string[]>(["S", "M", "L"]);
+export interface VariantRow {
+  color: string;
+  size: string;
+  sku: string;
+  price: number;
+  stock: number;
+}
 
-  // Per-variant edits, keyed by color__size so they survive colors/sizes changes.
-  const [edits, setEdits] = useState<Record<string, VariantFields>>({});
+export interface VariantEditorHandle {
+  getMatrix(): VariantRow[];
+}
+
+type Props = {
+  initialColors?: string[];
+  initialSizes?: string[];
+  initialVariants?: Array<{ color: string; size: string; sku: string; priceOverride?: { amount: number } }>;
+};
+
+export const VariantEditor = forwardRef<VariantEditorHandle, Props>(function VariantEditor(
+  { initialColors = ["Black", "White"], initialSizes = ["S", "M", "L"], initialVariants },
+  ref
+) {
+  const [colors, setColors] = useState<string[]>(initialColors);
+  const [sizes, setSizes] = useState<string[]>(initialSizes);
+
+  const [edits, setEdits] = useState<Record<string, VariantFields>>(() => {
+    if (!initialVariants) return {};
+    return Object.fromEntries(
+      initialVariants.map(v => [
+        variantKey(v.color, v.size),
+        { sku: v.sku, price: v.priceOverride?.amount ?? 50, stock: 10 },
+      ])
+    );
+  });
 
   const [colorInput, setColorInput] = useState("");
   const [sizeInput, setSizeInput] = useState("");
@@ -37,19 +65,29 @@ export function VariantEditor() {
     }
   };
 
-  // Generate variants automatically, applying any stored per-variant edits.
-  const variants = [];
+  const variants: Array<VariantFields & { color: string; size: string; key: string }> = [];
   for (const c of (colors.length ? colors : ["Default"])) {
     for (const s of (sizes.length ? sizes : ["Default"])) {
       const key = variantKey(c, s);
       const base: VariantFields = {
         sku: `SKU-${c.charAt(0).toUpperCase()}-${s}`,
         price: 50,
-        stock: 10
+        stock: 10,
       };
       variants.push({ color: c, size: s, key, ...base, ...edits[key] });
     }
   }
+
+  useImperativeHandle(ref, () => ({
+    getMatrix: () =>
+      variants.map(v => ({
+        color: v.color,
+        size: v.size,
+        sku: v.sku,
+        price: v.price,
+        stock: v.stock,
+      })),
+  }));
 
   return (
     <div>
@@ -66,8 +104,8 @@ export function VariantEditor() {
               </span>
             ))}
           </div>
-          <TextInput 
-            placeholder="Type color and press Enter" 
+          <TextInput
+            placeholder="Type color and press Enter"
             value={colorInput}
             onChange={e => setColorInput(e.target.value)}
             onKeyDown={handleAddColor}
@@ -85,8 +123,8 @@ export function VariantEditor() {
               </span>
             ))}
           </div>
-          <TextInput 
-            placeholder="Type size and press Enter" 
+          <TextInput
+            placeholder="Type size and press Enter"
             value={sizeInput}
             onChange={e => setSizeInput(e.target.value)}
             onKeyDown={handleAddSize}
@@ -105,24 +143,24 @@ export function VariantEditor() {
             </tr>
           </thead>
           <tbody>
-            {variants.map((v) => {
+            {variants.map(v => {
               const base: VariantFields = { sku: v.sku, price: v.price, stock: v.stock };
               return (
-              <tr key={v.key} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors">
-                <td className="py-3 px-4 text-[14px]">
-                  {v.color !== "Default" ? v.color : ""} {v.size !== "Default" ? v.size : ""}
-                  {v.color === "Default" && v.size === "Default" ? "Default Variant" : ""}
-                </td>
-                <td className="py-3 px-4">
-                  <input type="text" value={v.sku} onChange={e => updateVariant(v.key, { sku: e.target.value }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
-                </td>
-                <td className="py-3 px-4">
-                  <input type="number" value={v.price} onChange={e => updateVariant(v.key, { price: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
-                </td>
-                <td className="py-3 px-4">
-                  <input type="number" value={v.stock} onChange={e => updateVariant(v.key, { stock: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
-                </td>
-              </tr>
+                <tr key={v.key} className="border-b border-border last:border-0 hover:bg-muted/50 transition-colors">
+                  <td className="py-3 px-4 text-[14px]">
+                    {v.color !== "Default" ? v.color : ""} {v.size !== "Default" ? v.size : ""}
+                    {v.color === "Default" && v.size === "Default" ? "Default Variant" : ""}
+                  </td>
+                  <td className="py-3 px-4">
+                    <input type="text" value={v.sku} onChange={e => updateVariant(v.key, { sku: e.target.value }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
+                  </td>
+                  <td className="py-3 px-4">
+                    <input type="number" value={v.price} onChange={e => updateVariant(v.key, { price: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
+                  </td>
+                  <td className="py-3 px-4">
+                    <input type="number" value={v.stock} onChange={e => updateVariant(v.key, { stock: Number(e.target.value) }, base)} className="w-full h-[32px] px-2 border border-border rounded-sm text-[14px] focus:outline-none focus:border-ring" />
+                  </td>
+                </tr>
               );
             })}
             {variants.length === 0 && (
@@ -135,4 +173,4 @@ export function VariantEditor() {
       </div>
     </div>
   );
-}
+});

@@ -120,19 +120,38 @@ export function ImageUploader({
   images,
   onChange,
   multiple = false,
+  onFilesSelected,
 }: {
   images: string[];
   onChange: (imgs: string[]) => void;
   multiple?: boolean;
+  onFilesSelected?: (files: File[]) => void;
 }) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    // Mock upload
-    const mockNewImage = "https://images.unsplash.com/photo-1618354691373-d851c5c3a990?w=150&q=80";
-    if (multiple) {
-      onChange([...images, mockNewImage]);
-    } else {
-      onChange([mockNewImage]);
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith("image/"));
+    if (files.length > 0) {
+      if (onFilesSelected) {
+        onFilesSelected(multiple ? files : [files[0]]);
+      } else {
+        // Fallback: just track filenames
+        const newImages = files.map(f => URL.createObjectURL(f));
+        onChange(multiple ? [...images, ...newImages] : newImages);
+      }
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.currentTarget.files || []);
+    if (files.length > 0) {
+      if (onFilesSelected) {
+        onFilesSelected(multiple ? files : [files[0]]);
+      } else {
+        const newImages = files.map(f => URL.createObjectURL(f));
+        onChange(multiple ? [...images, ...newImages] : newImages);
+      }
     }
   };
 
@@ -142,10 +161,18 @@ export function ImageUploader({
 
   return (
     <div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        multiple={multiple}
+        onChange={handleFileSelect}
+        className="hidden"
+      />
       <div
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
-        onClick={() => handleDrop({ preventDefault: () => {} } as React.DragEvent)}
+        onClick={() => fileInputRef.current?.click()}
         className="border-2 border-dashed border-input hover:border-foreground rounded-md min-h-[160px] flex flex-col items-center justify-center cursor-pointer bg-muted/40 transition-colors p-4 text-center"
       >
         <UploadCloud className="text-muted-foreground mb-2" size={32} />
