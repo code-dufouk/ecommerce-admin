@@ -18,9 +18,9 @@ type NavItem =
   | { kind: "divider" };
 
 const NAV_ITEMS: NavItem[] = [
+  { kind: "placeholder", label: "Dashboard",  icon: <LayoutDashboard size={15} strokeWidth={2} /> },
   { kind: "link",        label: "Products",   href: "/admin/products",   icon: <Package   size={15} strokeWidth={2} /> },
   { kind: "link",        label: "Categories", href: "/admin/categories", icon: <Tag       size={15} strokeWidth={2} /> },
-  { kind: "placeholder", label: "Dashboard",  icon: <LayoutDashboard    size={15} strokeWidth={2} /> },
   { kind: "placeholder", label: "Orders",     icon: <ShoppingCart       size={15} strokeWidth={2} />, badge: "12" },
   { kind: "placeholder", label: "Customers",  icon: <Users              size={15} strokeWidth={2} /> },
   { kind: "divider" },
