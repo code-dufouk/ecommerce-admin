@@ -37,12 +37,12 @@ export function Sidebar() {
       <div className="flex items-center gap-[9px] px-4 py-[18px] border-b border-white/[0.07]">
         <div
           className="w-[30px] h-[30px] rounded flex items-center justify-center shrink-0 text-white font-bold text-[13px]"
-          style={{ background: "#FF5A00", fontFamily: "Poppins, sans-serif" }}
+          style={{ background: "var(--color-sidebar-primary)", fontFamily: "var(--app-font-display)" }}
         >
           S
         </div>
         <div className="flex flex-col">
-          <span className="text-white font-bold text-[15px] leading-tight" style={{ fontFamily: "Poppins, sans-serif" }}>
+          <span className="text-white font-bold text-[15px] leading-tight" style={{ fontFamily: "var(--app-font-display)" }}>
             StoreAdmin
           </span>
           <span className="text-white/40 text-[10px] tracking-[0.3px]">Ecommerce CMS</span>
@@ -69,7 +69,7 @@ export function Sidebar() {
                 {item.icon}
                 <span>{item.label}</span>
                 {item.badge && (
-                  <span className="ml-auto text-white text-[10.5px] font-bold px-[6px] py-px rounded-full" style={{ background: "#FF5A00" }}>
+                  <span className="ml-auto text-white text-[10.5px] font-bold px-[6px] py-px rounded-full" style={{ background: "var(--color-sidebar-primary)" }}>
                     {item.badge}
                   </span>
                 )}
@@ -77,7 +77,7 @@ export function Sidebar() {
             );
           }
 
-          const isActive = location.startsWith(item.href);
+          const isActive = location === item.href || location.startsWith(item.href + "/");
           return (
             <Link
               key={item.href}
@@ -92,7 +92,7 @@ export function Sidebar() {
               {isActive && (
                 <span
                   className="absolute left-0 top-0 bottom-0 w-[3px] rounded-r-sm"
-                  style={{ background: "#FF5A00" }}
+                  style={{ background: "var(--color-sidebar-primary)" }}
                 />
               )}
               {item.icon}
@@ -122,13 +122,13 @@ export function TopBar({ title }: { title: string }) {
         <span className="text-[13.5px] font-medium text-foreground">Jacob Quaye</span>
         <span
           className="text-white text-[10.5px] font-bold px-2 py-px rounded-full tracking-[0.2px]"
-          style={{ background: "#FF5A00" }}
+          style={{ background: "var(--color-sidebar-primary)" }}
         >
           Admin
         </span>
         <div
           className="w-[30px] h-[30px] rounded-full flex items-center justify-center text-white text-[11px] font-semibold shrink-0"
-          style={{ background: "#08283B" }}
+          style={{ background: "var(--color-sidebar)" }}
         >
           JQ
         </div>
