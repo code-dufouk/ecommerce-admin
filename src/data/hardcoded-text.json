@@ -1,0 +1,137 @@
+{
+  "products": {
+    "page_title": "Products",
+    "table_columns": {
+      "image": "Image",
+      "name": "Name",
+      "category": "Category",
+      "price": "Price",
+      "stock": "Stock",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "buttons_and_labels": {
+      "new_product_action": "+ Add Product",
+      "create_product": "Create Product"
+    },
+    "empty_states": {
+      "no_products_found": "No products found"
+    },
+    "dialogs": {
+      "delete_product": {
+        "title": "Delete Product",
+        "body": "Are you sure you want to delete this product? This action cannot be undone."
+      }
+    },
+    "toasts": {
+      "product_deleted": "Product deleted"
+    }
+  },
+  "product_edit": {
+    "page_titles": {
+      "new_product": "New Product",
+      "edit_product": "Edit Product"
+    },
+    "breadcrumbs": {
+      "products": "Products",
+      "new": "New"
+    },
+    "form_sections": {
+      "basics": {
+        "title": "Basics",
+        "fields": {
+          "name": "Name",
+          "slug": "Slug",
+          "description": "Description"
+        }
+      },
+      "pricing": {
+        "title": "Pricing",
+        "fields": {
+          "price": "Price",
+          "compare_at_price": "Compare-at Price"
+        }
+      },
+      "images": {
+        "title": "Images"
+      },
+      "variants": {
+        "title": "Variants"
+      },
+      "status": {
+        "title": "Status",
+        "options": [
+          {
+            "value": "Active",
+            "label": "Active"
+          },
+          {
+            "value": "Draft",
+            "label": "Draft"
+          },
+          {
+            "value": "Out of stock",
+            "label": "Out of stock"
+          }
+        ]
+      },
+      "organization": {
+        "title": "Organization",
+        "fields": {
+          "category": "Category"
+        },
+        "options": [
+          {
+            "value": "Women",
+            "label": "Women"
+          },
+          {
+            "value": "Men",
+            "label": "Men"
+          }
+        ]
+      }
+    },
+    "buttons": {
+      "cancel": "Cancel",
+      "save_product": "Save Product"
+    },
+    "toasts": {
+      "product_saved_successfully": "Product saved successfully"
+    }
+  },
+  "categories": {
+    "page_title": "Categories",
+    "table_columns": {
+      "name": "Name",
+      "slug": "Slug",
+      "count": "Product Count",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "buttons_and_labels": {
+      "new_category_action": "+ New Category"
+    },
+    "status_options": [
+      {
+        "value": "Active",
+        "label": "Active"
+      },
+      {
+        "value": "Inactive",
+        "label": "Inactive"
+      }
+    ],
+    "dialogs": {
+      "delete_category": {
+        "title": "Delete Category",
+        "body": "Are you sure? This cannot be undone."
+      }
+    },
+    "toasts": {
+      "category_created": "Category created",
+      "category_updated": "Category updated",
+      "category_deleted": "Category deleted"
+    }
+  }
+}
