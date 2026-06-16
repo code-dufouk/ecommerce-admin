@@ -1,4 +1,4 @@
-const API_BASE = "http://localhost:8080/api/admin/catalog";
+const API_BASE = `${import.meta.env.VITE_API_BASE_URL}/api/admin/catalog`;
 
 export interface MoneyDto {
   amount: number;
@@ -30,10 +30,17 @@ export interface Category {
   slug: string;
 }
 
+export interface ProductAxis {
+  name: string;
+  allowedValues: string[];
+  displayOrder: number;
+}
+
 export interface CreateProductRequest {
   name: string;
   description?: string;
   price: MoneyDto;
+  axes: ProductAxis[];
 }
 
 export interface CreateCategoryRequest {
@@ -41,9 +48,7 @@ export interface CreateCategoryRequest {
 }
 
 export interface AddVariantRequest {
-  size: string;
-  color: string;
-  sku: string;
+  axisValues: { values: Record<string, string> };
 }
 
 export interface CreatedResponse {
@@ -73,7 +78,10 @@ export async function createProduct(data: CreateProductRequest, image: File): Pr
     method: "POST",
     body: formData,
   });
-  if (!res.ok) throw new Error(`Failed to create product: ${res.statusText}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Failed to create product (${res.status}): ${body || res.statusText}`);
+  }
   return res.json();
 }
 
@@ -156,13 +164,16 @@ export async function archiveProduct(id: string): Promise<void> {
 }
 
 // Variants
-export async function addVariant(productId: string, data: AddVariantRequest): Promise<CreatedResponse> {
-  const res = await fetch(`${API_BASE}/products/${productId}/variants`, {
+export async function addVariantsBatch(productId: string, data: AddVariantRequest[]): Promise<CreatedResponse[]> {
+  const res = await fetch(`${API_BASE}/products/${productId}/variants/batch`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw new Error(`Failed to add variant: ${res.statusText}`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Failed to add variants (${res.status}): ${body || res.statusText}`);
+  }
   return res.json();
 }
 
