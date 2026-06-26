@@ -30,10 +30,15 @@ export interface Category {
   slug: string;
 }
 
+export interface AxisValue {
+  name: string;
+  code: string;
+}
+
 export interface ProductAxis {
   name: string;
-  allowedValues: string[];
-  displayOrder: number;
+  allowedValues: AxisValue[];
+  sortOrder: number;
 }
 
 export interface CreateProductRequest {
