@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/lib/api";
+import * as inventoryApi from "@/lib/inventory-api";
 
 export { type Product, type Variant, type Category, type MoneyDto } from "@/lib/api";
 
@@ -135,11 +136,11 @@ export function useUnpublishProduct() {
 }
 
 // Variant hooks
-export function useAddVariant() {
+export function useAddVariantsBatch() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ productId, data }: { productId: string; data: api.AddVariantRequest }) =>
-      api.addVariant(productId, data),
+    mutationFn: ({ productId, data }: { productId: string; data: api.AddVariantRequest[] }) =>
+      api.addVariantsBatch(productId, data),
     onSuccess: (_, { productId }) => {
       queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
     },
@@ -201,6 +202,114 @@ export function useDeleteCategory() {
     mutationFn: (id: string) => api.deleteCategory(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: categoryKeys.lists() });
+    },
+  });
+}
+
+// Stock query keys (T002)
+export const stockKeys = {
+  all: ["stock"] as const,
+  details: () => [...stockKeys.all, "detail"] as const,
+  detail: (variantId: string) => [...stockKeys.details(), variantId] as const,
+};
+
+// Hold query keys (T007)
+export const holdKeys = {
+  detail: (holdId: string) => ["hold", "detail", holdId] as const,
+};
+
+// Product stock query keys
+export const productStockKeys = {
+  all: ["productStock"] as const,
+  lists: () => [...productStockKeys.all, "list"] as const,
+  list: (filters?: object) => [...productStockKeys.lists(), { ...filters }] as const,
+  details: () => [...productStockKeys.all, "detail"] as const,
+  detail: (productId: string) => [...productStockKeys.details(), productId] as const,
+};
+
+export type {
+  ProductStockSummaryResponse,
+  ProductStockDetailResponse,
+  VariantStockResponse,
+} from "@/lib/inventory-api";
+
+export function useProductStockList(params?: { search?: string; lowStockOnly?: boolean }) {
+  return useQuery({
+    queryKey: productStockKeys.list(params),
+    queryFn: () => inventoryApi.listProductStock({ ...params, size: 100 }),
+  });
+}
+
+export function useProductStockDetail(productId: string) {
+  return useQuery({
+    queryKey: productStockKeys.detail(productId),
+    queryFn: () => inventoryApi.getProductStock(productId),
+    enabled: !!productId,
+  });
+}
+
+// Stock hooks (T003)
+export function useStockItem(variantId: string) {
+  return useQuery({
+    queryKey: stockKeys.detail(variantId),
+    queryFn: () => inventoryApi.getStockItem(variantId),
+    enabled: !!variantId,
+  });
+}
+
+// Hold hooks (T007)
+export function useGetHold(holdId: string) {
+  return useQuery({
+    queryKey: holdKeys.detail(holdId),
+    queryFn: () => inventoryApi.getHold(holdId),
+    enabled: !!holdId,
+  });
+}
+
+export function useReleaseHold() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ holdId }: { holdId: string }) => inventoryApi.releaseHold(holdId),
+    onSuccess: (_, { holdId }) => {
+      queryClient.invalidateQueries({ queryKey: stockKeys.all });
+      queryClient.invalidateQueries({ queryKey: holdKeys.detail(holdId) });
+    },
+  });
+}
+
+export function useConfirmHold() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ holdId }: { holdId: string }) => inventoryApi.confirmHold(holdId),
+    onSuccess: (_, { holdId }) => {
+      queryClient.invalidateQueries({ queryKey: stockKeys.all });
+      queryClient.invalidateQueries({ queryKey: holdKeys.detail(holdId) });
+    },
+  });
+}
+
+// Inventory mutation hooks (T009, T012)
+export type ReceiveStockRequest = inventoryApi.ReceiveStockRequest;
+export type AdjustStockRequest = inventoryApi.AdjustStockRequest;
+
+export function useReceiveStock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ variantId, data }: { variantId: string; data: ReceiveStockRequest }) =>
+      inventoryApi.receiveStock(variantId, data),
+    onSuccess: (_, { variantId }) => {
+      queryClient.invalidateQueries({ queryKey: stockKeys.detail(variantId) });
+    },
+  });
+}
+
+export function useAdjustStock() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ variantId, data }: { variantId: string; data: AdjustStockRequest }) =>
+      inventoryApi.adjustStock(variantId, data),
+    onSuccess: (_, { variantId }) => {
+      queryClient.invalidateQueries({ queryKey: stockKeys.detail(variantId) });
     },
   });
 }
