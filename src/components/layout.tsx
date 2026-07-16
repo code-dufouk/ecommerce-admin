@@ -8,6 +8,7 @@ import {
   Users,
   Settings,
   LogOut,
+  Warehouse,
 } from "lucide-react";
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
@@ -21,6 +22,7 @@ const NAV_ITEMS: NavItem[] = [
   { kind: "placeholder", label: "Dashboard",  icon: <LayoutDashboard size={15} strokeWidth={2} /> },
   { kind: "link",        label: "Products",   href: "/admin/products",   icon: <Package   size={15} strokeWidth={2} /> },
   { kind: "link",        label: "Categories", href: "/admin/categories", icon: <Tag       size={15} strokeWidth={2} /> },
+  { kind: "link",        label: "Inventory",  href: "/admin/inventory",  icon: <Warehouse size={15} strokeWidth={2} /> },
   { kind: "placeholder", label: "Orders",     icon: <ShoppingCart       size={15} strokeWidth={2} />, badge: "12" },
   { kind: "placeholder", label: "Customers",  icon: <Users              size={15} strokeWidth={2} /> },
   { kind: "divider" },
@@ -34,7 +36,7 @@ export function Sidebar() {
   return (
     <div className="w-sidebar h-screen bg-sidebar text-sidebar-foreground flex flex-col fixed left-0 top-0">
       {/* Brand */}
-      <div className="flex items-center gap-[9px] px-4 py-[18px] border-b border-white/[0.07]">
+      <div className="flex items-center gap-[9px] px-4 py-[18px] border-b border-sidebar-foreground/[0.07]">
         <div
           className="w-[30px] h-[30px] rounded flex items-center justify-center shrink-0 text-white font-bold text-[13px]"
           style={{ background: "var(--color-sidebar-primary)", fontFamily: "var(--app-font-display)" }}
@@ -42,29 +44,29 @@ export function Sidebar() {
           S
         </div>
         <div className="flex flex-col">
-          <span className="text-white font-bold text-[15px] leading-tight" style={{ fontFamily: "var(--app-font-display)" }}>
+          <span className="text-sidebar-foreground font-bold text-[15px] leading-tight" style={{ fontFamily: "var(--app-font-display)" }}>
             StoreAdmin
           </span>
-          <span className="text-white/40 text-[10px] tracking-[0.3px]">Ecommerce CMS</span>
+          <span className="text-sidebar-foreground/40 text-[10px] tracking-[0.3px]">Ecommerce CMS</span>
         </div>
       </div>
 
       {/* Nav */}
       <nav className="flex flex-col flex-1 pt-2">
-        <div className="px-4 pt-3 pb-1 text-[10px] font-semibold tracking-[1px] uppercase text-white/30">
+        <div className="px-4 pt-3 pb-1 text-[10px] font-semibold tracking-[1px] uppercase text-sidebar-foreground/30">
           Manage
         </div>
 
         {NAV_ITEMS.map((item, i) => {
           if (item.kind === "divider") {
-            return <hr key={i} className="border-white/[0.07] mx-4 my-2" />;
+            return <hr key={i} className="border-sidebar-foreground/[0.07] mx-4 my-2" />;
           }
 
           if (item.kind === "placeholder") {
             return (
               <div
                 key={item.label}
-                className="flex items-center gap-[10px] px-4 py-[9px] text-[13.5px] font-medium text-white/40 cursor-default pointer-events-none"
+                className="flex items-center gap-[10px] px-4 py-[9px] text-[13.5px] font-medium text-sidebar-foreground/40 cursor-default pointer-events-none"
               >
                 {item.icon}
                 <span>{item.label}</span>
@@ -85,8 +87,8 @@ export function Sidebar() {
               className={[
                 "relative flex items-center gap-[10px] px-4 py-[9px] text-[13.5px] font-medium transition-colors",
                 isActive
-                  ? "text-white bg-white/[0.08]"
-                  : "text-white/70 hover:text-white hover:bg-white/[0.05]",
+                  ? "text-sidebar-foreground bg-sidebar-foreground/[0.08]"
+                  : "text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-foreground/[0.05]",
               ].join(" ")}
             >
               {isActive && (
@@ -152,7 +154,7 @@ export function AdminLayout({
       <div className="flex-1 ml-sidebar flex flex-col min-w-0">
         <TopBar title={title} />
         <main className="flex-1 overflow-x-hidden" style={{ padding: "26px 30px" }}>
-          {children}
+          <div style={{ maxWidth: 1300, margin: "0 auto" }}>{children}</div>
         </main>
       </div>
     </div>
