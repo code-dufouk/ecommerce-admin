@@ -1,4 +1,5 @@
 import { client } from "@/lib/client";
+import { authFetch } from "@/lib/http";
 import type { components } from "@/lib/api-schema";
 
 export type StockItemResponse = components["schemas"]["StockItemResponse"];
@@ -61,7 +62,7 @@ export async function getHold(holdId: string): Promise<HoldResponse> {
 
 // release/confirm not in OpenAPI spec — use raw fetch until backend exposes them
 export async function releaseHold(holdId: string): Promise<HoldResponse> {
-  const res = await fetch(
+  const res = await authFetch(
     `${import.meta.env.VITE_API_BASE_URL}/api/store/inventory/holds/${holdId}/release`,
     { method: "POST" },
   );
@@ -70,7 +71,7 @@ export async function releaseHold(holdId: string): Promise<HoldResponse> {
 }
 
 export async function confirmHold(holdId: string): Promise<HoldResponse> {
-  const res = await fetch(
+  const res = await authFetch(
     `${import.meta.env.VITE_API_BASE_URL}/api/store/inventory/holds/${holdId}/confirm`,
     { method: "POST" },
   );
