@@ -10,7 +10,8 @@ import {
   LogOut,
   Warehouse,
 } from "lucide-react";
-import { clearTokens } from "@/lib/auth";
+import { logout } from "@/lib/auth-api";
+import { setUnauthenticated } from "@/lib/auth";
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
@@ -34,8 +35,11 @@ const NAV_ITEMS: NavItem[] = [
     label: "Logout",
     icon: <LogOut size={15} strokeWidth={2} />,
     onClick: () => {
-      clearTokens();
-      window.location.assign("/login");
+      void (async () => {
+        await logout();
+        setUnauthenticated();
+        window.location.assign("/login");
+      })();
     },
   },
 ];
