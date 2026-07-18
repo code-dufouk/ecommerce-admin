@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLocation, useSearchParams } from "wouter";
 import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import { login } from "@/lib/auth-api";
-import { setTokens } from "@/lib/auth";
+import { setAuthenticated } from "@/lib/auth";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -36,8 +36,8 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      const tokens = await login(email.trim(), password);
-      setTokens(tokens);
+      const { accessToken } = await login(email.trim(), password);
+      setAuthenticated(accessToken);
       navigate(searchParams.get("next") || "/admin/products", { replace: true });
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Sign-in failed");
