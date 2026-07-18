@@ -10,12 +10,14 @@ import {
   LogOut,
   Warehouse,
 } from "lucide-react";
+import { clearTokens } from "@/lib/auth";
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
 
 type NavItem =
   | { kind: "link"; label: string; href: string; icon: React.ReactNode }
   | { kind: "placeholder"; label: string; icon: React.ReactNode; badge?: string }
+  | { kind: "action"; label: string; icon: React.ReactNode; onClick: () => void }
   | { kind: "divider" };
 
 const NAV_ITEMS: NavItem[] = [
@@ -27,7 +29,15 @@ const NAV_ITEMS: NavItem[] = [
   { kind: "placeholder", label: "Customers",  icon: <Users              size={15} strokeWidth={2} /> },
   { kind: "divider" },
   { kind: "placeholder", label: "Settings",   icon: <Settings           size={15} strokeWidth={2} /> },
-  { kind: "placeholder", label: "Logout",     icon: <LogOut             size={15} strokeWidth={2} /> },
+  {
+    kind: "action",
+    label: "Logout",
+    icon: <LogOut size={15} strokeWidth={2} />,
+    onClick: () => {
+      clearTokens();
+      window.location.assign("/login");
+    },
+  },
 ];
 
 export function Sidebar() {
@@ -76,6 +86,19 @@ export function Sidebar() {
                   </span>
                 )}
               </div>
+            );
+          }
+
+          if (item.kind === "action") {
+            return (
+              <button
+                key={item.label}
+                onClick={item.onClick}
+                className="flex items-center gap-[10px] px-4 py-[9px] text-[13.5px] font-medium text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-foreground/[0.05] transition-colors text-left"
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
             );
           }
 

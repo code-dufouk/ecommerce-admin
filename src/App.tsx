@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
+import { RequireAuth } from "@/components/require-auth";
 import NotFound from "@/pages/not-found";
+import Login from "@/pages/login";
 import Products from "@/pages/products";
 import ProductEdit from "@/pages/product-edit";
 import Categories from "@/pages/categories";
@@ -31,18 +33,44 @@ function Router() {
           <Redirect to="/admin/products" />
         </Route>
 
-        <Route path="/admin/products" component={Products} />
-        <Route path="/admin/products/new" component={ProductEdit} />
-        <Route path="/admin/products/:id/edit" component={ProductEdit} />
-        <Route path="/admin/products/:id/variants" component={Variants} />
-        <Route path="/admin/categories" component={Categories} />
-        <Route path="/admin/homepage" component={Homepage} />
-        <Route path="/admin/shipping-cards" component={ShippingCards} />
-        <Route path="/admin/footer" component={Footer} />
-        <Route path="/admin/subscribers" component={Subscribers} />
-        <Route path="/admin/inventory" component={Inventory} />
-        <Route path="/admin/inventory/product/:productId" component={InventoryProduct} />
-        <Route path="/admin/inventory/variant/:variantId" component={InventoryDetail} />
+        <Route path="/login" component={Login} />
+
+        <Route path="/admin/products">
+          <RequireAuth><Products /></RequireAuth>
+        </Route>
+        <Route path="/admin/products/new">
+          <RequireAuth><ProductEdit /></RequireAuth>
+        </Route>
+        <Route path="/admin/products/:id/edit">
+          <RequireAuth><ProductEdit /></RequireAuth>
+        </Route>
+        <Route path="/admin/products/:id/variants">
+          <RequireAuth><Variants /></RequireAuth>
+        </Route>
+        <Route path="/admin/categories">
+          <RequireAuth><Categories /></RequireAuth>
+        </Route>
+        <Route path="/admin/homepage">
+          <RequireAuth><Homepage /></RequireAuth>
+        </Route>
+        <Route path="/admin/shipping-cards">
+          <RequireAuth><ShippingCards /></RequireAuth>
+        </Route>
+        <Route path="/admin/footer">
+          <RequireAuth><Footer /></RequireAuth>
+        </Route>
+        <Route path="/admin/subscribers">
+          <RequireAuth><Subscribers /></RequireAuth>
+        </Route>
+        <Route path="/admin/inventory">
+          <RequireAuth><Inventory /></RequireAuth>
+        </Route>
+        <Route path="/admin/inventory/product/:productId">
+          <RequireAuth><InventoryProduct /></RequireAuth>
+        </Route>
+        <Route path="/admin/inventory/variant/:variantId">
+          <RequireAuth><InventoryDetail /></RequireAuth>
+        </Route>
 
         <Route component={NotFound} />
       </Switch>
