@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { RequireAuth } from "@/components/require-auth";
+import { AuthProvider } from "@/components/auth-provider";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 import Products from "@/pages/products";
@@ -83,7 +84,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
+          <AuthProvider>
+            <Router />
+          </AuthProvider>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>
