@@ -1,6 +1,6 @@
 import createClient from "openapi-fetch";
 import type { paths } from "@/lib/api-schema";
-import { getAccessToken, getRefreshToken, ensureFreshToken, clearTokens } from "@/lib/auth";
+import { getAccessToken, ensureFreshToken, setUnauthenticated } from "@/lib/auth";
 
 // Typed fetch client. Paths in api-schema.d.ts are absolute (/api/...),
 // so baseUrl is the server root only — no path suffix.
@@ -23,11 +23,11 @@ client.use({
     const original = retryClones.get(id);
     retryClones.delete(id);
 
-    if (response.status !== 401 || !original || !getRefreshToken()) return response;
+    if (response.status !== 401 || !original) return response;
 
     const newToken = await ensureFreshToken();
     if (!newToken) {
-      clearTokens();
+      setUnauthenticated();
       window.location.assign("/login");
       return response;
     }
