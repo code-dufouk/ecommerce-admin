@@ -601,5 +601,38 @@
 .cms-scope .v-toggle.on{background:var(--success);}
 .cms-scope .v-toggle-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,0.15);}
 .cms-scope .v-toggle.on .v-toggle-knob{left:18px;}
+
+/* ── LOGIN PAGE ── */
+.cms-scope .cms-login{min-height:100vh;display:grid;grid-template-columns:minmax(0,440px) 1fr;background:var(--bg);}
+.cms-scope .cms-login-panel{position:relative;background:linear-gradient(160deg,var(--navy) 0%,var(--navy-2) 100%);color:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:36px;}
+.cms-scope .cms-login-panel::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(circle at 30% 75%,#000 0%,transparent 65%);mask-image:radial-gradient(circle at 30% 75%,#000 0%,transparent 65%);}
+.cms-scope .cms-login-brand{position:relative;display:flex;align-items:center;gap:10px;}
+.cms-scope .cms-login-mark{width:34px;height:34px;border-radius:var(--r-sm);background:var(--orange);color:#fff;font-family:var(--font-display);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.cms-scope .cms-login-brand-name{font-family:var(--font-display);font-weight:700;font-size:16px;line-height:1.15;}
+.cms-scope .cms-login-brand-sub{font-size:10.5px;letter-spacing:.4px;color:rgba(255,255,255,.45);}
+.cms-scope .cms-login-copy{position:relative;max-width:300px;}
+.cms-scope .cms-login-copy h2{font-family:var(--font-display);font-weight:700;font-size:24px;line-height:1.25;margin:0 0 10px;letter-spacing:-.3px;}
+.cms-scope .cms-login-copy p{font-size:13.5px;line-height:1.6;color:rgba(255,255,255,.6);margin:0;}
+.cms-scope .cms-login-foot{position:relative;font-size:11.5px;color:rgba(255,255,255,.35);}
+.cms-scope .cms-login-main{display:flex;align-items:center;justify-content:center;padding:24px;}
+.cms-scope .cms-login-form{width:100%;max-width:340px;}
+.cms-scope .cms-login-title{font-family:var(--font-display);font-weight:700;font-size:24px;letter-spacing:-.4px;margin:0 0 6px;}
+.cms-scope .cms-login-sub{font-size:13.5px;color:var(--text-secondary);margin:0 0 28px;}
+.cms-scope .cms-field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.cms-scope .cms-field label{font-size:12.5px;font-weight:600;color:var(--text);}
+.cms-scope .cms-login-input{height:44px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);padding:0 13px;font-size:14px;font-family:var(--font-body);color:var(--text);outline:none;width:100%;transition:border-color .12s,box-shadow .12s;}
+.cms-scope .cms-login-input:focus{border-color:var(--orange);box-shadow:var(--ring-focus);}
+.cms-scope .cms-login-input[aria-invalid="true"]{border-color:var(--danger);}
+.cms-scope .cms-login-input-wrap{position:relative;}
+.cms-scope .cms-login-input-wrap .cms-login-input{padding-right:42px;}
+.cms-scope .cms-login-pw-toggle{position:absolute;right:4px;top:4px;}
+.cms-scope .cms-field-error{font-size:12px;color:var(--danger);}
+.cms-scope .cms-login-error{display:flex;align-items:center;gap:8px;background:var(--danger-bg);color:var(--danger);border-radius:var(--r-sm);padding:10px 12px;font-size:12.5px;font-weight:500;margin-bottom:16px;}
+.cms-scope .cms-login-submit{width:100%;height:44px;margin-top:6px;}
+@media (max-width:860px){
+  .cms-scope .cms-login{grid-template-columns:1fr;}
+  .cms-scope .cms-login-panel{display:none;}
+  .cms-scope .cms-login-main{padding:40px 20px;}
+}
 .cms-scope .variants-add-opt{display:flex;align-items:center;gap:6px;background:none;border:none;color:var(--orange);font-size:13.5px;font-weight:600;cursor:pointer;padding:8px 0 2px;}
 .cms-scope .variants-add-opt:hover{color:var(--orange-hover);}
