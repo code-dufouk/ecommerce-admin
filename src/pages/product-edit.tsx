@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation, useParams } from "wouter";
 import { AdminLayout } from "@/components/layout";
-import { ProductPlaceholder, statusKey } from "@/components/shared";
+import { statusKey } from "@/components/shared";
+import { MediaGallery } from "@/components/media-gallery";
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,10 +19,12 @@ import {
   Plus,
   X,
   Info,
+  CircleCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PRODUCT_EDIT_TEXTS } from "@/lib/text-constants";
 import * as queries from "@/lib/queries";
+import { currencySymbol } from "@/lib/utils";
 
 type AxisValue = { name: string; code: string };
 type VariantOption = { id: number; name: string; values: AxisValue[] };
@@ -35,6 +38,8 @@ const STATUS_RADIO = [
   { val: "out_of_stock", label: "Out of stock", sub: "Visible but not purchasable" },
 ];
 
+const CURRENCIES = ["GHS"];
+
 export default function ProductEdit() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
@@ -47,7 +52,10 @@ export default function ProductEdit() {
   const renameMutation = queries.useUpdateProductName();
   const priceMutation = queries.useUpdateProductPrice();
   const categoryMutation = queries.useAssignProductCategory();
-  const uploadMutation = queries.useAddProductImage();
+  const uploadMutation = queries.useAddProductImages();
+  const deleteImageMutation = queries.useDeleteProductImage();
+  const reorderImagesMutation = queries.useReorderProductImages();
+  const updateAltTextMutation = queries.useUpdateProductImageAltText();
   const publishMutation = queries.usePublishProduct();
   const unpublishMutation = queries.useUnpublishProduct();
   const archiveMutation = queries.useArchiveProduct();
@@ -57,13 +65,15 @@ export default function ProductEdit() {
   const [slug, setSlug] = useState("");
   const [price, setPrice] = useState("");
   const [cost, setCost] = useState("");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("GHS");
   const [categoryId, setCategoryId] = useState("");
   const [status, setStatus] = useState("active");
-  const [existingImages, setExistingImages] = useState<string[]>([]);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   // New-product variant options — admin defines each axis (name + values).
   // Prices/stock are set later on the Variants page. Max 3 options.
@@ -93,35 +103,29 @@ export default function ProductEdit() {
       setDescription(product.description || "");
       setSlug(slugify(product.name));
       setPrice(product.price.amount.toString());
-      setCurrency(product.price.currency || "USD");
+      setCurrency(product.price.currency || "GHS");
       setCategoryId(product.categoryId || "");
       setStatus(statusKey(product.status || "draft"));
-      setExistingImages(product.images || []);
     }
   }, [product]);
 
-  const catNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
-    [categories],
-  );
-  const categoryName = catNameById.get(categoryId);
-
-  // Edit-mode read-only axes derived from the product's real variants.
-  const editSizes = useMemo(
-    () => [...new Set((product?.variants ?? []).map((v) => v.size))],
-    [product],
-  );
-  const editColors = useMemo(
-    () => [...new Set((product?.variants ?? []).map((v) => v.color))],
+  // Edit-mode read-only axes derived from the product's real axes + variants.
+  const editAxes = useMemo(
+    () => (product?.axes ?? []).map((axis) => ({
+      name: axis.name,
+      values: [...new Set(
+        (product?.variants ?? [])
+          .map((v) => v.axisValues[axis.id]?.name)
+          .filter((n): n is string => Boolean(n)),
+      )],
+    })),
     [product],
   );
   const activeOptions = options.filter((o) => o.values.length > 0);
   const newVariantCount = activeOptions.length
     ? activeOptions.reduce((n, o) => n * o.values.length, 1)
     : 0;
-  const variantCount = isNew
-    ? newVariantCount
-    : product?.variants?.length ?? editSizes.length * editColors.length;
+  const variantCount = isNew ? newVariantCount : product?.variants?.length ?? 0;
 
   const handleName = (val: string) => {
     setName(val);
@@ -151,8 +155,42 @@ export default function ProductEdit() {
   const updateOptName = (optId: number, name: string) =>
     setOptions((os) => os.map((o) => (o.id === optId ? { ...o, name } : o)));
 
+  const addFiles = (files: FileList | File[]) => {
+    const arr = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (arr.length > 0) setSelectedImages((prev) => [...prev, ...arr]);
+  };
   const onPickFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.currentTarget.files) setSelectedImages(Array.from(e.currentTarget.files));
+    if (e.currentTarget.files) addFiles(e.currentTarget.files);
+    e.currentTarget.value = "";
+  };
+  const onDropFiles = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.files.length > 0) addFiles(e.dataTransfer.files);
+  };
+  const removeSelectedImage = (idx: number) =>
+    setSelectedImages((prev) => prev.filter((_, i) => i !== idx));
+  const reorderSelectedImages = (from: number, to: number) =>
+    setSelectedImages((prev) => {
+      const next = [...prev];
+      next.splice(to, 0, next.splice(from, 1)[0]);
+      return next;
+    });
+  const handleThumbDragStart = (idx: number) => (e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = "move";
+    setDragIdx(idx);
+  };
+  const handleThumbDragOver = (idx: number) => (e: React.DragEvent) => {
+    e.preventDefault();
+    if (idx !== dragOverIdx) setDragOverIdx(idx);
+  };
+  const handleThumbDrop = (idx: number) => (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const from = dragIdx;
+    setDragIdx(null);
+    setDragOverIdx(null);
+    if (from === null || from === idx) return;
+    reorderSelectedImages(from, idx);
   };
 
   const applyStatus = async (pid: string, desired: string, current: string) => {
@@ -162,28 +200,37 @@ export default function ProductEdit() {
     // "out_of_stock" has no dedicated backend action — left unchanged.
   };
 
-  const handleSave = async () => {
+  const validateDetails = () => {
     if (!name.trim()) {
       toast.error("Product name is required");
-      return;
-    }
-    if (isNew && selectedImages.length === 0) {
-      toast.error("Please select at least one image for new products");
-      return;
+      return false;
     }
     const parsedPrice = parseFloat(price);
     if (!price || isNaN(parsedPrice) || parsedPrice <= 0) {
       toast.error("A valid price is required");
-      return;
+      return false;
     }
     if (isNew && options.every((o) => o.values.length === 0)) {
       toast.error("At least one variant option with values is required");
+      return false;
+    }
+    return true;
+  };
+
+  const handleContinueToMedia = () => {
+    if (validateDetails()) setStep(2);
+  };
+
+  const handleSave = async () => {
+    if (!validateDetails()) return;
+    if (isNew && selectedImages.length === 0) {
+      toast.error("Please add at least one image");
       return;
     }
 
     try {
       setSaving(true);
-      const priceDto = { amount: parsedPrice, currency };
+      const priceDto = { amount: parseFloat(price), currency };
 
       if (isNew) {
         const axes = options
@@ -191,16 +238,9 @@ export default function ProductEdit() {
           .map((o, i) => ({ name: o.name, allowedValues: o.values, sortOrder: i }));
         const res = await createMutation.mutateAsync({
           data: { name, description: description || undefined, price: priceDto, axes },
-          image: selectedImages[0],
+          images: selectedImages,
         });
         const pid = res.id;
-        for (let i = 1; i < selectedImages.length; i++) {
-          try {
-            await uploadMutation.mutateAsync({ id: pid, file: selectedImages[i] });
-          } catch (err) {
-            console.error("Failed to upload image:", err);
-          }
-        }
         if (categoryId) await categoryMutation.mutateAsync({ id: pid, categoryId });
         await applyStatus(pid, status, "draft");
         toast.success("Product created — set up variants");
@@ -214,13 +254,6 @@ export default function ProductEdit() {
         await priceMutation.mutateAsync({ id: pid, price: priceDto });
         if (categoryId) await categoryMutation.mutateAsync({ id: pid, categoryId });
         await applyStatus(pid, status, statusKey(product.status || "draft"));
-        for (const file of selectedImages) {
-          try {
-            await uploadMutation.mutateAsync({ id: pid, file });
-          } catch (err) {
-            console.error("Failed to upload image:", err);
-          }
-        }
         toast.success(PRODUCT_EDIT_TEXTS.toasts.product_saved_successfully);
         setLocation("/admin/products");
       }
@@ -254,8 +287,6 @@ export default function ProductEdit() {
     );
   }
 
-  const primaryLabel = isNew ? "Save & manage variants" : "Save product";
-  const PrimaryIcon = isNew ? ArrowRight : Save;
   const productSku = product?.variants?.[0]?.sku ?? "—";
 
   return (
@@ -278,14 +309,24 @@ export default function ProductEdit() {
           </div>
           <div className="cms-page-actions">
             <button className="btn btn-ghost" onClick={goBack}>Discard</button>
-            <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-              {!isNew && <Save size={15} />}
-              {primaryLabel}
-              {isNew && <ArrowRight size={15} />}
-            </button>
+            {!isNew && (
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                <Save size={15} />
+                Save product
+              </button>
+            )}
           </div>
         </div>
 
+        {isNew && (
+          <div className="cms-stepper">
+            <div className={`cms-step${step === 1 ? " active" : " past"}`}><span className="num">{step === 1 ? "1" : <CircleCheck size={13} />}</span><span>Details</span></div>
+            <div className="cms-step-dash" />
+            <div className={`cms-step${step === 2 ? " active" : ""}`}><span className="num">2</span><span>Media</span></div>
+          </div>
+        )}
+
+        {(!isNew || step === 1) && (
         <div className="cms-form-grid">
           {/* ── Main column ── */}
           <div className="cms-form-col">
@@ -304,50 +345,34 @@ export default function ProductEdit() {
                   <label className="ff-label">Description</label>
                   <textarea className="ff-textarea" value={description} onChange={(e) => setDescription(e.target.value)} rows={4} placeholder="Fabric, fit, key details…" />
                 </div>
-                <div className="ff">
-                  <label className="ff-label">URL slug</label>
-                  <input className="ff-input mono" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="product-url-slug" />
-                  <span className="ff-hint">yourbrand.com/products/<strong>{slug || "product-slug"}</strong></span>
-                </div>
-              </div>
-            </div>
-
-            {/* Media */}
-            <div className="form-card">
-              <div className="form-card-head">
-                <ImageIcon size={14} color="var(--orange)" />
-                <h3 className="form-card-title">Media</h3>
-              </div>
-              <div className="form-card-body">
-                <div className="img-zone" onClick={() => fileInputRef.current?.click()}>
-                  <UploadCloud size={26} color="var(--text-muted)" />
-                  <div className="img-zone-text">
-                    Drop images here · or <span style={{ color: "var(--orange)", fontWeight: 600 }}>click to browse</span>
-                  </div>
-                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>PNG, JPG, WebP · max 5 MB per file · up to 20 images</div>
-                </div>
-                {(existingImages.length > 0 || selectedImages.length > 0) && (
-                  <div className="img-thumbs">
-                    {existingImages.map((url, i) => (
-                      <div key={`ex-${i}`} className="img-thumb">
-                        <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      </div>
-                    ))}
-                    {!isNew && existingImages.length === 0 && categoryName && (
-                      <div className="img-thumb"><ProductPlaceholder category={categoryName} /></div>
-                    )}
-                    {previewUrls.map((url, i) => (
-                      <div key={`sel-${i}`} className="img-thumb">
-                        <img src={url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      </div>
-                    ))}
-                    <div className="img-thumb-add" onClick={() => fileInputRef.current?.click()}>
-                      <Plus size={16} color="var(--text-muted)" />
-                    </div>
+                {!isNew && (
+                  <div className="ff">
+                    <label className="ff-label">URL slug</label>
+                    <input className="ff-input mono" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="product-url-slug" />
+                    <span className="ff-hint">yourbrand.com/products/<strong>{slug || "product-slug"}</strong></span>
                   </div>
                 )}
               </div>
             </div>
+
+            {/* Media (edit mode only — new products upload media in step 2) */}
+            {!isNew && product && (
+              <div className="form-card">
+                <div className="form-card-head">
+                  <ImageIcon size={14} color="var(--orange)" />
+                  <h3 className="form-card-title">Media</h3>
+                </div>
+                <div className="form-card-body">
+                  <MediaGallery
+                    images={product.images}
+                    onUpload={async (files) => { await uploadMutation.mutateAsync({ id: product.id, files }); }}
+                    onDelete={async (imageId) => { await deleteImageMutation.mutateAsync({ id: product.id, imageId }); }}
+                    onReorder={async (orderedImageIds) => { await reorderImagesMutation.mutateAsync({ id: product.id, orderedImageIds }); }}
+                    onUpdateAltText={async (imageId, altText) => { await updateAltTextMutation.mutateAsync({ id: product.id, imageId, altText }); }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Pricing */}
             <div className="form-card">
@@ -356,21 +381,49 @@ export default function ProductEdit() {
                 <h3 className="form-card-title">Pricing</h3>
               </div>
               <div className="form-card-body">
-                <div className="ff" style={{ maxWidth: 210 }}>
-                  <label className="ff-label">Price <span className="ff-req">*</span></label>
-                  <div className="price-wrap">
-                    <span className="price-prefix">$</span>
-                    <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" min="0" step="0.01" />
+                {isNew ? (
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <div className="ff" style={{ maxWidth: 210 }}>
+                      <label className="ff-label">Amount <span className="ff-req">*</span></label>
+                      <div className="price-wrap">
+                        <span className="price-prefix">{currencySymbol(currency)}</span>
+                        <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" min="0" step="0.01" />
+                      </div>
+                    </div>
+                    <div className="ff" style={{ maxWidth: 120 }}>
+                      <label className="ff-label">Currency</label>
+                      <select className="ff-select" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                        {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
                   </div>
-                </div>
-                <div className="ff" style={{ maxWidth: 210 }}>
-                  <label className="ff-label">Cost per item</label>
-                  <div className="price-wrap">
-                    <span className="price-prefix">$</span>
-                    <input type="number" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.00" min="0" step="0.01" />
-                  </div>
-                  <span className="ff-hint">Internal only — not visible to customers</span>
-                </div>
+                ) : (
+                  <>
+                    <div style={{ display: "flex", gap: 10 }}>
+                      <div className="ff" style={{ maxWidth: 210 }}>
+                        <label className="ff-label">Price <span className="ff-req">*</span></label>
+                        <div className="price-wrap">
+                          <span className="price-prefix">{currencySymbol(currency)}</span>
+                          <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" min="0" step="0.01" />
+                        </div>
+                      </div>
+                      <div className="ff" style={{ maxWidth: 120 }}>
+                        <label className="ff-label">Currency</label>
+                        <select className="ff-select" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                          {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="ff" style={{ maxWidth: 210 }}>
+                      <label className="ff-label">Cost per item</label>
+                      <div className="price-wrap">
+                        <span className="price-prefix">{currencySymbol(currency)}</span>
+                        <input type="number" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.00" min="0" step="0.01" />
+                      </div>
+                      <span className="ff-hint">Internal only — not visible to customers</span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
@@ -464,7 +517,7 @@ export default function ProductEdit() {
                   <h3 className="form-card-title">Variants</h3>
                 </div>
                 <div className="form-card-body">
-                  {[{ name: "Size", values: editSizes }, { name: "Color", values: editColors }].map((opt) => (
+                  {editAxes.map((opt) => (
                     <div key={opt.name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text-secondary)", width: 40, flexShrink: 0 }}>{opt.name}</span>
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
@@ -489,17 +542,25 @@ export default function ProductEdit() {
             )}
 
             {/* Footer actions */}
-            <div className="form-footer">
-              <button className="btn btn-ghost" onClick={goBack}><ArrowLeft size={15} /> Back to products</button>
-              <div style={{ display: "flex", gap: 8 }}>
-                {!isNew && <button className="btn btn-ghost" onClick={() => toast("Preview coming soon")}><Eye size={15} /> Preview</button>}
-                <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                  {!isNew && <Save size={15} />}
-                  {primaryLabel}
-                  {isNew && <ArrowRight size={15} />}
+            {isNew ? (
+              <div className="form-footer">
+                <span className="ff-hint">Nothing is saved until you add images and submit</span>
+                <button className="btn btn-primary" onClick={handleContinueToMedia}>
+                  Continue to media <ArrowRight size={15} />
                 </button>
               </div>
-            </div>
+            ) : (
+              <div className="form-footer">
+                <button className="btn btn-ghost" onClick={goBack}><ArrowLeft size={15} /> Back to products</button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button className="btn btn-ghost" onClick={() => toast("Preview coming soon")}><Eye size={15} /> Preview</button>
+                  <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                    <Save size={15} />
+                    Save product
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* ── Sidebar column ── */}
@@ -512,7 +573,7 @@ export default function ProductEdit() {
               </div>
               <div className="form-card-body">
                 <div className="status-opts">
-                  {STATUS_RADIO.map((opt) => (
+                  {(isNew ? STATUS_RADIO.filter((o) => o.val !== "out_of_stock") : STATUS_RADIO).map((opt) => (
                     <label key={opt.val} className={`status-opt${status === opt.val ? " sel" : ""}`}>
                       <input type="radio" name="status" value={opt.val} checked={status === opt.val} onChange={() => setStatus(opt.val)} />
                       <div>
@@ -560,7 +621,7 @@ export default function ProductEdit() {
                   </div>
                   <div className="summary-row">
                     <span style={{ color: "var(--text-secondary)" }}>Images</span>
-                    <span style={{ fontWeight: 600, fontSize: 13.5 }}>{existingImages.length}</span>
+                    <span style={{ fontWeight: 600, fontSize: 13.5 }}>{product.images.length}</span>
                   </div>
                 </div>
               </div>
@@ -581,6 +642,85 @@ export default function ProductEdit() {
             )}
           </div>
         </div>
+        )}
+
+        {isNew && step === 2 && (
+          <div className="cms-form-col">
+            <div className="form-card">
+              <div className="form-card-head">
+                <ImageIcon size={14} color="var(--orange)" />
+                <h3 className="form-card-title">Product images <span className="ff-req">*</span></h3>
+              </div>
+              <div className="form-card-body">
+                <div
+                  className="img-zone"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={onDropFiles}
+                >
+                  <UploadCloud size={26} color="var(--text-muted)" />
+                  <div className="img-zone-text">
+                    Drag images here, or <span style={{ color: "var(--orange)", fontWeight: 600 }}>click to upload</span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>PNG, JPG, WebP · max 10 MB per file</div>
+                </div>
+
+                <div className="media-step-status">
+                  {selectedImages.length > 0 && <CircleCheck size={13} color="var(--orange)" />}
+                  {selectedImages.length} image{selectedImages.length !== 1 ? "s" : ""} added · at least one is required
+                </div>
+
+                {selectedImages.length > 0 && (
+                  <div className="media-gallery-thumbs">
+                    {selectedImages.map((_, i) => (
+                      <div
+                        key={i}
+                        className={`media-thumb${dragIdx === i ? " dragging" : ""}${dragOverIdx === i && dragIdx !== null && dragIdx !== i ? " dragover" : ""}`}
+                        draggable
+                        onDragStart={handleThumbDragStart(i)}
+                        onDragOver={handleThumbDragOver(i)}
+                        onDragLeave={() => setDragOverIdx((cur) => (cur === i ? null : cur))}
+                        onDrop={handleThumbDrop(i)}
+                        onDragEnd={() => { setDragIdx(null); setDragOverIdx(null); }}
+                      >
+                        {previewUrls[i] && (
+                          <img src={previewUrls[i]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        )}
+                        {i === 0 && <span className="media-thumb-cover-badge">Cover</span>}
+                        <div className="media-thumb-controls">
+                          <button
+                            type="button"
+                            className="media-thumb-btn"
+                            title="Remove image"
+                            onClick={(e) => { e.stopPropagation(); removeSelectedImage(i); }}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <div className="img-thumb-add" onClick={() => fileInputRef.current?.click()}>
+                      <Plus size={16} color="var(--text-muted)" />
+                    </div>
+                  </div>
+                )}
+
+                <div className="cms-callout">
+                  <Info size={13} color="var(--text-secondary)" />
+                  Per-variant images can be assigned after the product is created
+                </div>
+              </div>
+            </div>
+
+            <div className="form-footer">
+              <button className="btn btn-ghost" onClick={() => setStep(1)}><ArrowLeft size={15} /> Back to details</button>
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
+                <Save size={15} />
+                {status === "active" ? "Publish product" : "Save as draft"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </AdminLayout>
   );

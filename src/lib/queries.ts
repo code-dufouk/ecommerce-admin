@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/lib/api";
 import * as inventoryApi from "@/lib/inventory-api";
 
-export { type Product, type Variant, type Category, type MoneyDto } from "@/lib/api";
+export { type Product, type Variant, type Category, type MoneyDto, type ImageResponse, type ImageVariant } from "@/lib/api";
 
 // Query keys
 export const productKeys = {
@@ -40,8 +40,8 @@ export function useProduct(id: string) {
 export function useCreateProduct() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ data, image }: { data: api.CreateProductRequest; image: File }) =>
-      api.createProduct(data, image),
+    mutationFn: ({ data, images }: { data: api.CreateProductRequest; images: File[] }) =>
+      api.createProduct(data, images),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: productKeys.lists() });
     },
@@ -81,24 +81,90 @@ export function useAssignProductCategory() {
   });
 }
 
-export function useAddProductImage() {
+export function useAddProductImages() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, file }: { id: string; file: File }) =>
-      api.addProductImage(id, file),
+    mutationFn: ({ id, files }: { id: string; files: File[] }) =>
+      api.addProductImages(id, files),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: productKeys.detail(id) });
     },
   });
 }
 
-export function useRemoveProductImage() {
+export function useDeleteProductImage() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, url }: { id: string; url: string }) =>
-      api.removeProductImage(id, url),
+    mutationFn: ({ id, imageId }: { id: string; imageId: string }) =>
+      api.deleteProductImage(id, imageId),
     onSuccess: (_, { id }) => {
       queryClient.invalidateQueries({ queryKey: productKeys.detail(id) });
+    },
+  });
+}
+
+export function useReorderProductImages() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, orderedImageIds }: { id: string; orderedImageIds: string[] }) =>
+      api.reorderProductImages(id, orderedImageIds),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(id) });
+    },
+  });
+}
+
+export function useUpdateProductImageAltText() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, imageId, altText }: { id: string; imageId: string; altText: string }) =>
+      api.updateProductImageAltText(id, imageId, altText),
+    onSuccess: (_, { id }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(id) });
+    },
+  });
+}
+
+export function useUploadVariantImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, variantId, file }: { productId: string; variantId: string; file: File }) =>
+      api.uploadVariantImage(productId, variantId, file),
+    onSuccess: (_, { productId }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
+    },
+  });
+}
+
+export function useDeleteVariantImage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, variantId, imageId }: { productId: string; variantId: string; imageId: string }) =>
+      api.deleteVariantImage(productId, variantId, imageId),
+    onSuccess: (_, { productId }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
+    },
+  });
+}
+
+export function useReorderVariantImages() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, variantId, orderedImageIds }: { productId: string; variantId: string; orderedImageIds: string[] }) =>
+      api.reorderVariantImages(productId, variantId, orderedImageIds),
+    onSuccess: (_, { productId }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
+    },
+  });
+}
+
+export function useUpdateVariantImageAltText() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, variantId, imageId, altText }: { productId: string; variantId: string; imageId: string; altText: string }) =>
+      api.updateVariantImageAltText(productId, variantId, imageId, altText),
+    onSuccess: (_, { productId }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
     },
   });
 }

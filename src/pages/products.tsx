@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { PRODUCT_TEXTS } from "@/lib/text-constants";
 import * as queries from "@/lib/queries";
+import { coverImageUrl } from "@/lib/utils";
 
 type ViewMode = "table" | "card";
 
@@ -96,7 +97,10 @@ export default function Products() {
   };
 
   const sizesLabel = (p: queries.Product) => {
-    const n = new Set((p.variants ?? []).map((v) => v.size)).size;
+    const sizeAxis = p.axes?.find((a) => /size/i.test(a.name));
+    const n = sizeAxis
+      ? new Set((p.variants ?? []).map((v) => v.axisValues[sizeAxis.id]?.id).filter(Boolean)).size
+      : 0;
     return `${n} ${n === 1 ? "size" : "sizes"}`;
   };
 
@@ -244,12 +248,13 @@ export default function Products() {
                 ) : (
                   filtered.map((p) => {
                     const cat = categoryName(p);
+                    const thumbUrl = coverImageUrl(p.images);
                     return (
                       <tr key={p.id}>
                         <td>
                           <div className="cms-prod-img">
-                            {p.images?.[0] ? (
-                              <img src={p.images[0]} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            {thumbUrl ? (
+                              <img src={thumbUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             ) : (
                               <ProductPlaceholder category={cat} />
                             )}
@@ -291,11 +296,12 @@ export default function Products() {
               <div className="cms-grid">
                 {filtered.map((p) => {
                   const cat = categoryName(p);
+                  const thumbUrl = coverImageUrl(p.images);
                   return (
                     <div key={p.id} className="cms-prod-card" onClick={() => setLocation(`/admin/products/${p.id}/edit`)}>
                       <div className="cms-prod-card-img">
-                        {p.images?.[0] ? (
-                          <img src={p.images[0]} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                        {thumbUrl ? (
+                          <img src={thumbUrl} alt={p.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
                           <ProductPlaceholder category={cat} large />
                         )}

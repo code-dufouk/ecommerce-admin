@@ -7,6 +7,20 @@ export interface MoneyDto {
   currency: string;
 }
 
+export interface ImageVariant {
+  width: number;
+  height: number;
+  url: string;
+}
+
+export interface ImageResponse {
+  id: string;
+  objectKey: string;
+  altText: string | null;
+  position: number;
+  variants: ImageVariant[];
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -14,16 +28,31 @@ export interface Product {
   status: string;
   price: MoneyDto;
   categoryId: string;
-  images: string[];
+  images: ImageResponse[];
+  axes: ProductAxisResponse[];
   variants: Variant[];
+}
+
+export interface AxisValueResponse {
+  id: string;
+  axisId: string;
+  name: string;
+  code: string;
+}
+
+export interface ProductAxisResponse {
+  id: string;
+  name: string;
+  sortOrder: number;
+  allowedValues: AxisValueResponse[];
 }
 
 export interface Variant {
   id: string;
-  size: string;
-  color: string;
+  axisValues: Record<string, AxisValueResponse>;
   sku: string;
   priceOverride?: MoneyDto;
+  images: ImageResponse[];
 }
 
 export interface Category {
@@ -76,10 +105,10 @@ export async function getProduct(id: string): Promise<Product> {
   return res.json();
 }
 
-export async function createProduct(data: CreateProductRequest, image: File): Promise<CreatedResponse> {
+export async function createProduct(data: CreateProductRequest, images: File[]): Promise<CreatedResponse> {
   const formData = new FormData();
   formData.append("data", new Blob([JSON.stringify(data)], { type: "application/json" }));
-  formData.append("image", image);
+  for (const image of images) formData.append("images", image);
 
   const res = await authFetch(`${API_BASE}/products`, {
     method: "POST",
@@ -119,34 +148,89 @@ export async function assignProductCategory(id: string, categoryId: string): Pro
   if (!res.ok) throw new Error(`Failed to assign category: ${res.statusText}`);
 }
 
-export async function addProductImage(id: string, file: File): Promise<string> {
+async function throwProblemError(res: Response, fallback: string): Promise<never> {
+  let detail: string | undefined;
+  try {
+    const body = await res.json();
+    detail = body?.detail;
+  } catch {
+    // body wasn't JSON — fall back below
+  }
+  throw new Error(detail || `${fallback}: ${res.statusText}`);
+}
+
+export async function addProductImages(id: string, files: File[]): Promise<ImageResponse[]> {
   const formData = new FormData();
-  formData.append("image", file);
+  for (const file of files) formData.append("images", file);
 
   const res = await authFetch(`${API_BASE}/products/${id}/images`, {
     method: "POST",
     body: formData,
   });
-  if (!res.ok) throw new Error(`Failed to add image: ${res.statusText}`);
-
-  const data = await res.json();
-  return data.url || data.imageUrl || "";
+  if (!res.ok) await throwProblemError(res, "Failed to add images");
+  return res.json();
 }
 
-export async function addProductImageUrl(id: string, url: string): Promise<void> {
-  const res = await authFetch(`${API_BASE}/products/${id}/images`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
-  });
-  if (!res.ok) throw new Error(`Failed to add image: ${res.statusText}`);
-}
-
-export async function removeProductImage(id: string, url: string): Promise<void> {
-  const res = await authFetch(`${API_BASE}/products/${id}/images?url=${encodeURIComponent(url)}`, {
+export async function deleteProductImage(id: string, imageId: string): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${id}/images/${imageId}`, {
     method: "DELETE",
   });
-  if (!res.ok) throw new Error(`Failed to remove image: ${res.statusText}`);
+  if (!res.ok) await throwProblemError(res, "Failed to delete image");
+}
+
+export async function reorderProductImages(id: string, orderedImageIds: string[]): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${id}/images/reorder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderedImageIds }),
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to reorder images");
+}
+
+export async function updateProductImageAltText(id: string, imageId: string, altText: string): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${id}/images/${imageId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ altText }),
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to update alt text");
+}
+
+export async function uploadVariantImage(productId: string, variantId: string, file: File): Promise<ImageResponse[]> {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const res = await authFetch(`${API_BASE}/products/${productId}/variants/${variantId}/images`, {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to upload variant image");
+  return res.json();
+}
+
+export async function deleteVariantImage(productId: string, variantId: string, imageId: string): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${productId}/variants/${variantId}/images/${imageId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to delete variant image");
+}
+
+export async function reorderVariantImages(productId: string, variantId: string, orderedImageIds: string[]): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${productId}/variants/${variantId}/images/reorder`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderedImageIds }),
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to reorder variant images");
+}
+
+export async function updateVariantImageAltText(productId: string, variantId: string, imageId: string, altText: string): Promise<void> {
+  const res = await authFetch(`${API_BASE}/products/${productId}/variants/${variantId}/images/${imageId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ altText }),
+  });
+  if (!res.ok) await throwProblemError(res, "Failed to update variant image alt text");
 }
 
 export async function publishProduct(id: string): Promise<void> {

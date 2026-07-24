@@ -2,65 +2,112 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { AdminLayout } from "@/components/layout";
 import { Breadcrumb, ProductPlaceholder } from "@/components/shared";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { MediaGallery } from "@/components/media-gallery";
 import {
   ArrowLeft,
   Save,
   SlidersHorizontal,
-  Plus,
-  X,
-  Trash2,
   Layers,
+  Image as ImageIcon,
+  RefreshCw,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import * as queries from "@/lib/queries";
+import type { ProductAxisResponse, Variant } from "@/lib/api";
+import { coverImageUrl, currencySymbol } from "@/lib/utils";
 
-type Option = { id: number; name: string; values: string[] };
-type Combo = { label: string; keys: string[] };
-type Row = { id: string; label: string; keys: string[]; sku: string; price: string; stock: string; available: boolean };
+type Combo = { valueIds: Record<string, string>; label: string };
+type Row = {
+  id: string;
+  combo: Combo;
+  sku: string;
+  price: string;
+  stock: string;
+  available: boolean;
+  manualSku: boolean;
+  included: boolean;
+};
 
-function generateCombos(options: Option[]): Combo[] {
-  const active = options.filter((o) => o.values.length > 0);
+// Cartesian product over axes that have at least one value selected — an axis
+// with nothing selected is dropped from the matrix entirely, not treated as zero combos.
+function generateCombos(axes: ProductAxisResponse[], selection: Record<string, Set<string>>): Combo[] {
+  const active = axes.filter((a) => (selection[a.id]?.size ?? 0) > 0);
   if (active.length === 0) return [];
   const [first, ...rest] = active;
-  if (rest.length === 0) return first.values.map((v) => ({ label: v, keys: [v] }));
-  const restCombos = generateCombos(rest);
-  return first.values.flatMap((v) =>
-    restCombos.map((c) => ({ label: `${v} / ${c.label}`, keys: [v, ...c.keys] })),
+  const firstVals = first.allowedValues.filter((v) => selection[first.id].has(v.id));
+  if (rest.length === 0) {
+    return firstVals.map((v) => ({ valueIds: { [first.id]: v.id }, label: v.name }));
+  }
+  const restCombos = generateCombos(rest, selection);
+  return firstVals.flatMap((v) =>
+    restCombos.map((c) => ({ valueIds: { [first.id]: v.id, ...c.valueIds }, label: `${v.name} / ${c.label}` })),
   );
 }
 
-function skuSuffix(keys: string[]) {
-  return keys.map((k) => k.toUpperCase().replace(/\s+/g, "").slice(0, 3)).join("-");
+function comboId(combo: Combo) {
+  return Object.keys(combo.valueIds).sort().map((k) => combo.valueIds[k]).join("__");
 }
 
-// Map an option set to which axis is size vs color (backend supports those two).
-function axisIndices(options: Option[]) {
-  const active = options.filter((o) => o.values.length > 0);
-  let sizeIdx = active.findIndex((o) => /size/i.test(o.name));
-  let colorIdx = active.findIndex((o) => /colou?r/i.test(o.name));
-  if (sizeIdx === -1) sizeIdx = 0;
-  if (colorIdx === -1) colorIdx = active.length > 1 ? 1 : -1;
-  return { sizeIdx, colorIdx };
+function comboSkuSuffix(axes: ProductAxisResponse[], combo: Combo) {
+  return axes
+    .filter((a) => combo.valueIds[a.id])
+    .map((a) => {
+      const val = a.allowedValues.find((v) => v.id === combo.valueIds[a.id]);
+      return (val?.code ?? "").toUpperCase().replace(/\s+/g, "").slice(0, 3);
+    })
+    .join("-");
+}
+
+function variantMatchesCombo(variant: Variant, combo: Combo) {
+  const comboAxisIds = Object.keys(combo.valueIds);
+  const variantAxisIds = Object.keys(variant.axisValues);
+  if (comboAxisIds.length !== variantAxisIds.length) return false;
+  return comboAxisIds.every((axisId) => variant.axisValues[axisId]?.id === combo.valueIds[axisId]);
+}
+
+// Cosmetic SKU pattern support (Flow A toolbar). Never sent to the server —
+// AddVariantRequest only carries axisValues, the backend assigns the real SKU.
+function defaultSkuPattern(axes: ProductAxisResponse[], base: string) {
+  return [base, ...axes.map((a) => `{${a.name.toUpperCase()}}`)].join("-");
+}
+
+function applyPattern(pattern: string, axes: ProductAxisResponse[], combo: Combo) {
+  let out = pattern;
+  for (const axis of axes) {
+    const valueId = combo.valueIds[axis.id];
+    const val = axis.allowedValues.find((v) => v.id === valueId);
+    const code = (val?.code ?? val?.name ?? "").toUpperCase().replace(/\s+/g, "");
+    out = out.replace(new RegExp(`\\{${axis.name.toUpperCase()}\\}`, "g"), code);
+  }
+  return out;
+}
+
+function comboFromValues(axes: ProductAxisResponse[], values: Record<string, string>): Combo | null {
+  if (axes.some((a) => !values[a.id])) return null;
+  const label = axes
+    .map((a) => a.allowedValues.find((v) => v.id === values[a.id])?.name)
+    .filter(Boolean)
+    .join(" / ");
+  return { valueIds: { ...values }, label };
 }
 
 export default function Variants() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
   const [saving, setSaving] = useState(false);
+  const [flow, setFlow] = useState<"bulk" | "single">("bulk");
 
   const { data: product, isLoading } = queries.useProduct(id || "");
   const { data: categories = [] } = queries.useCategories();
   const addVariantsBatchMutation = queries.useAddVariantsBatch();
   const removeVariantMutation = queries.useRemoveVariant();
-
-  const existingSizes = useMemo(
-    () => [...new Set((product?.variants ?? []).map((v) => v.size).filter(Boolean))],
-    [product],
-  );
-  const existingColors = useMemo(
-    () => [...new Set((product?.variants ?? []).map((v) => v.color).filter(Boolean))],
-    [product],
-  );
+  const uploadVariantImageMutation = queries.useUploadVariantImage();
+  const deleteVariantImageMutation = queries.useDeleteVariantImage();
+  const reorderVariantImagesMutation = queries.useReorderVariantImages();
+  const updateVariantAltTextMutation = queries.useUpdateVariantImageAltText();
+  const [imagesVariantId, setImagesVariantId] = useState<string | null>(null);
 
   const skuBase = useMemo(() => {
     const base = product?.variants?.[0]?.sku?.split("-")[0];
@@ -69,105 +116,157 @@ export default function Variants() {
   }, [product]);
 
   const defaultPrice = product?.price?.amount ?? 0;
+  const [skuPattern, setSkuPattern] = useState("");
+  useEffect(() => {
+    if (product && !skuPattern) setSkuPattern(defaultSkuPattern(product.axes, skuBase));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product]);
+
+  const [singleValues, setSingleValues] = useState<Record<string, string>>({});
+  const [singleSeeded, setSingleSeeded] = useState(false);
+  useEffect(() => {
+    if (!product || singleSeeded || product.axes.length === 0) return;
+    const initial: Record<string, string> = {};
+    product.axes.forEach((axis) => {
+      if (axis.allowedValues[0]) initial[axis.id] = axis.allowedValues[0].id;
+    });
+    setSingleValues(initial);
+    setSingleSeeded(true);
+  }, [product, singleSeeded]);
   const categoryName = useMemo(
     () => categories.find((c) => c.id === product?.categoryId)?.name,
     [categories, product],
   );
 
-  const [options, setOptions] = useState<Option[]>([]);
+  // Which of each axis's allowed values are included in the generated matrix.
+  // Axes and their allowed values are fixed at product creation — there is no
+  // endpoint to add a new one here, so this only toggles existing values on/off.
+  const [selection, setSelection] = useState<Record<string, Set<string>>>({});
   const [rows, setRows] = useState<Row[]>([]);
-  const [newValInputs, setNewValInputs] = useState<Record<number, string>>({});
-  const [addingVal, setAddingVal] = useState<Record<number, boolean>>({});
   const [seeded, setSeeded] = useState(false);
 
-  // Seed options once the product loads.
   useEffect(() => {
     if (!product || seeded) return;
-    setOptions([
-      { id: 1, name: "Size", values: existingSizes.length ? existingSizes : ["XS", "S", "M", "L", "XL"] },
-      { id: 2, name: "Color", values: existingColors.length ? existingColors : ["Black", "White", "Navy"] },
-    ]);
+    const sel: Record<string, Set<string>> = {};
+    product.axes.forEach((axis) => {
+      sel[axis.id] = new Set(axis.allowedValues.map((v) => v.id));
+    });
+    setSelection(sel);
     setSeeded(true);
-  }, [product, seeded, existingSizes, existingColors]);
+  }, [product, seeded]);
 
-  // Re-sync rows whenever options change — preserve existing edits by label.
+  const selectionKey = JSON.stringify(
+    Object.fromEntries(Object.entries(selection).map(([k, s]) => [k, [...s].sort()])),
+  );
+
+  // Re-sync rows whenever the selected values change — preserve existing edits by combo id.
   useEffect(() => {
     if (!product) return;
-    const combos = generateCombos(options);
-    const { sizeIdx, colorIdx } = axisIndices(options);
+    const combos = generateCombos(product.axes, selection);
     setRows((prev) =>
-      combos.map((c, i) => {
-        const kept = prev.find((r) => r.label === c.label);
+      combos.map((c) => {
+        const cid = comboId(c);
+        const kept = prev.find((r) => r.id === cid);
         if (kept) return kept;
-        const size = sizeIdx >= 0 ? c.keys[sizeIdx] : "";
-        const color = colorIdx >= 0 ? c.keys[colorIdx] : "";
-        const ex = product.variants.find((v) => v.size === size && v.color === color);
+        const existing = product.variants.find((v) => variantMatchesCombo(v, c));
         return {
-          id: `${c.label}-${i}`,
-          label: c.label,
-          keys: c.keys,
-          sku: ex?.sku ?? `${skuBase}-${skuSuffix(c.keys)}`,
-          price: (ex?.priceOverride?.amount ?? defaultPrice).toFixed(2),
+          id: cid,
+          combo: c,
+          sku: existing?.sku ?? `${skuBase}-${comboSkuSuffix(product.axes, c)}`,
+          price: (existing?.priceOverride?.amount ?? defaultPrice).toFixed(2),
           stock: "10",
           available: true,
+          manualSku: false,
+          included: true,
         };
       }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(options), product]);
+  }, [selectionKey, product]);
 
   const updateRow = (rowId: string, key: keyof Row, val: string | boolean) =>
-    setRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, [key]: val } : r)));
+    setRows((rs) =>
+      rs.map((r) =>
+        r.id === rowId ? { ...r, [key]: val, ...(key === "sku" ? { manualSku: true } : {}) } : r,
+      ),
+    );
 
-  const commitValue = (optId: number) => {
-    const val = (newValInputs[optId] || "").trim();
-    if (val) {
-      setOptions((os) => os.map((o) => (o.id === optId && !o.values.includes(val) ? { ...o, values: [...o.values, val] } : o)));
-    }
-    setNewValInputs((m) => ({ ...m, [optId]: "" }));
-    setAddingVal((m) => ({ ...m, [optId]: false }));
+  // Regenerate SKUs from the pattern for rows the user hasn't hand-edited.
+  // Cosmetic only — SKU is never sent to the server (see defaultSkuPattern).
+  const regenerateSkus = () => {
+    if (!product) return;
+    setRows((rs) =>
+      rs.map((r) => {
+        const exists = product.variants.some((v) => variantMatchesCombo(v, r.combo));
+        if (exists || r.manualSku) return r;
+        return { ...r, sku: applyPattern(skuPattern, product.axes, r.combo) };
+      }),
+    );
   };
-  const removeValue = (optId: number, val: string) =>
-    setOptions((os) => os.map((o) => (o.id === optId ? { ...o, values: o.values.filter((v) => v !== val) } : o)));
-  const removeOption = (optId: number) => setOptions((os) => os.filter((o) => o.id !== optId));
-  const addOption = () => setOptions((os) => [...os, { id: os.reduce((m, o) => Math.max(m, o.id), 0) + 1, name: "Option", values: [] }]);
-  const updateOptName = (optId: number, name: string) =>
-    setOptions((os) => os.map((o) => (o.id === optId ? { ...o, name } : o)));
+
+  const dupeSkus = useMemo(() => {
+    const counts = new Map<string, number>();
+    rows.forEach((r) => {
+      const key = r.sku.trim().toLowerCase();
+      if (!key) return;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    });
+    return new Set([...counts].filter(([, n]) => n > 1).map(([k]) => k));
+  }, [rows]);
+
+  const toggleValue = (axisId: string, valueId: string) =>
+    setSelection((prev) => {
+      const next = { ...prev };
+      const s = new Set(next[axisId] ?? []);
+      if (s.has(valueId)) s.delete(valueId);
+      else s.add(valueId);
+      next[axisId] = s;
+      return next;
+    });
 
   const handleSave = async () => {
     if (!id || !product) return;
-    const { sizeIdx, colorIdx } = axisIndices(options);
-    const active = options.filter((o) => o.values.length > 0);
-    const matrix = rows.map((r) => ({
-      size: sizeIdx >= 0 ? r.keys[sizeIdx] ?? "" : "",
-      color: colorIdx >= 0 ? r.keys[colorIdx] ?? "" : "",
-      keys: r.keys,
-      sku: r.sku,
-    }));
-
     try {
       setSaving(true);
-      const existingByKey = Object.fromEntries(product.variants.map((v) => [`${v.color}__${v.size}`, v]));
-      const matrixKeys = new Set(matrix.map((r) => `${r.color}__${r.size}`));
+      const combos = generateCombos(product.axes, selection);
 
-      const toAdd = matrix
-        .filter((row) => !existingByKey[`${row.color}__${row.size}`])
-        .map((row) => {
-          const values: Record<string, string> = {};
-          row.keys.forEach((k, i) => { if (active[i]) values[active[i].name] = k; });
-          return { axisValues: { values } };
-        });
+      const toAdd = rows
+        .filter((r) => r.included && !product.variants.some((v) => variantMatchesCombo(v, r.combo)))
+        .map((r) => ({ axisValues: { values: r.combo.valueIds } }));
       if (toAdd.length > 0) {
         await addVariantsBatchMutation.mutateAsync({ productId: id, data: toAdd });
       }
+
       for (const variant of product.variants) {
-        if (!matrixKeys.has(`${variant.color}__${variant.size}`)) {
+        const stillIncluded = combos.some((c) => variantMatchesCombo(variant, c));
+        if (!stillIncluded) {
           await removeVariantMutation.mutateAsync({ productId: id, variantId: variant.id });
         }
       }
       toast.success("Variants saved");
     } catch (error) {
       toast.error("Failed to save variants");
+      console.error(error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const singleCombo = product ? comboFromValues(product.axes, singleValues) : null;
+  const singleExisting = singleCombo ? product?.variants.find((v) => variantMatchesCombo(v, singleCombo)) : undefined;
+  const singleSkuPreview = singleCombo ? `${skuBase}-${comboSkuSuffix(product!.axes, singleCombo)}` : "";
+
+  const handleCreateSingle = async () => {
+    if (!id || !product || !singleCombo || singleExisting) return;
+    try {
+      setSaving(true);
+      await addVariantsBatchMutation.mutateAsync({
+        productId: id,
+        data: [{ axisValues: { values: singleCombo.valueIds } }],
+      });
+      toast.success("Variant created");
+    } catch (error) {
+      toast.error("Failed to create variant");
       console.error(error);
     } finally {
       setSaving(false);
@@ -189,7 +288,9 @@ export default function Variants() {
     );
   }
 
-  const combos = generateCombos(options);
+  const combos = generateCombos(product.axes, selection);
+  const findVariant = (row: Row) => product.variants.find((v) => variantMatchesCombo(v, row.combo));
+  const sheetVariant = product.variants.find((v) => v.id === imagesVariantId) ?? null;
 
   return (
     <AdminLayout title="Variants">
@@ -217,11 +318,22 @@ export default function Variants() {
           </div>
           <div className="cms-page-actions">
             <button className="btn btn-ghost" onClick={goBack}>Cancel</button>
-            <button className="btn btn-primary" onClick={handleSave} disabled={saving}><Save size={15} /> Save variants</button>
+            {flow === "bulk" && (
+              <button className="btn btn-primary" onClick={handleSave} disabled={saving}><Save size={15} /> Save variants</button>
+            )}
           </div>
         </div>
 
+        {product.axes.length > 0 && (
+          <div className="seg" style={{ marginBottom: 16 }}>
+            <button className={`seg-btn${flow === "bulk" ? " on" : ""}`} onClick={() => setFlow("bulk")}>Generate all missing</button>
+            <button className={`seg-btn${flow === "single" ? " on" : ""}`} onClick={() => setFlow("single")}>Add one variant</button>
+          </div>
+        )}
+
         {/* Options card */}
+        {flow === "bulk" && (
+        <>
         <div className="form-card" style={{ marginBottom: 16 }}>
           <div className="form-card-head">
             <SlidersHorizontal size={14} color="var(--orange)" />
@@ -231,46 +343,49 @@ export default function Variants() {
             </span>
           </div>
           <div className="form-card-body">
-            {options.map((opt) => (
-              <div key={opt.id} className="opt-row">
-                <input className="opt-name-input" value={opt.name} onChange={(e) => updateOptName(opt.id, e.target.value)} title="Option name" />
+            {product.axes.length === 0 && (
+              <p style={{ fontSize: 13, color: "var(--text-secondary)", margin: 0 }}>
+                This product has no variant options defined.
+              </p>
+            )}
+            {product.axes.map((axis) => (
+              <div key={axis.id} className="opt-row">
+                <span className="opt-name-input" style={{ display: "inline-flex", alignItems: "center" }}>{axis.name}</span>
                 <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                  {opt.values.map((v) => (
-                    <span key={v} className="v-chip">
-                      {v}
-                      <button className="v-chip-x" onClick={() => removeValue(opt.id, v)}><X size={10} /></button>
-                    </span>
-                  ))}
-                  {addingVal[opt.id] ? (
-                    <input
-                      className="ff-input"
-                      style={{ width: 90, height: 30, padding: "0 8px", fontSize: 13 }}
-                      value={newValInputs[opt.id] || ""}
-                      onChange={(e) => setNewValInputs((m) => ({ ...m, [opt.id]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") commitValue(opt.id);
-                        if (e.key === "Escape") { setNewValInputs((m) => ({ ...m, [opt.id]: "" })); setAddingVal((m) => ({ ...m, [opt.id]: false })); }
-                      }}
-                      onBlur={() => commitValue(opt.id)}
-                      autoFocus
-                      placeholder="Value…"
-                    />
-                  ) : (
-                    <button className="v-chip v-chip-add" onClick={() => setAddingVal((m) => ({ ...m, [opt.id]: true }))}>
-                      <Plus size={11} /> Add value
-                    </button>
-                  )}
+                  {axis.allowedValues.map((v) => {
+                    const on = selection[axis.id]?.has(v.id) ?? false;
+                    return (
+                      <button
+                        key={v.id}
+                        className="v-chip"
+                        style={{ opacity: on ? 1 : 0.45, cursor: "pointer" }}
+                        title={on ? "Exclude from matrix" : "Include in matrix"}
+                        onClick={() => toggleValue(axis.id, v.id)}
+                      >
+                        {v.name}
+                      </button>
+                    );
+                  })}
                 </div>
-                {options.length > 1 && (
-                  <button className="btn-icon danger" onClick={() => removeOption(opt.id)} title="Remove option"><Trash2 size={13} /></button>
-                )}
               </div>
             ))}
-            {options.length < 3 && (
-              <button className="variants-add-opt" onClick={addOption}><Plus size={14} color="var(--orange)" /> Add option</button>
-            )}
           </div>
         </div>
+
+        {/* SKU pattern toolbar */}
+        {rows.length > 0 && (
+          <div className="form-card" style={{ marginBottom: 12, padding: 12 }}>
+            <label style={{ display: "block", fontSize: 11, color: "var(--text-secondary)", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+              SKU pattern <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400, color: "var(--text-muted)" }}>— preview only, server assigns the real SKU</span>
+            </label>
+            <div className="sku-pattern-wrap">
+              <input value={skuPattern} onChange={(e) => setSkuPattern(e.target.value)} />
+              <button type="button" className="sku-regen-btn" onClick={regenerateSkus} title="Regenerate SKUs from pattern">
+                <RefreshCw size={12} /> Regenerate
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Combinations table */}
         {rows.length > 0 ? (
@@ -278,50 +393,81 @@ export default function Variants() {
             <table className="cms-tbl">
               <thead>
                 <tr>
+                  <th style={{ width: 36 }}></th>
                   <th style={{ width: 56 }}>Image</th>
                   <th>Variant</th>
-                  <th style={{ width: 170 }}>SKU</th>
+                  <th style={{ width: 190 }}>SKU</th>
                   <th style={{ width: 120 }}>Price</th>
                   <th style={{ width: 96 }}>Stock</th>
                   <th style={{ width: 90, textAlign: "center" }}>Available</th>
+                  <th style={{ width: 56 }}></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>
-                      <div style={{ width: 44, height: 44, borderRadius: "var(--r-sm)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0 }}>
-                        {product.images?.[0] ? (
-                          <img src={product.images[0]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        ) : (
-                          <ProductPlaceholder category={categoryName} />
-                        )}
-                      </div>
-                    </td>
-                    <td><span style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13.5 }}>{row.label}</span></td>
-                    <td>
-                      <input className="tbl-input mono" value={row.sku} onChange={(e) => updateRow(row.id, "sku", e.target.value)} />
-                    </td>
-                    <td>
-                      <div className="tbl-price-wrap">
-                        <span className="tbl-price-pre">$</span>
-                        <input type="number" value={row.price} onChange={(e) => updateRow(row.id, "price", e.target.value)} min="0" step="0.01" />
-                      </div>
-                    </td>
-                    <td>
-                      <input className="tbl-input" type="number" value={row.stock} onChange={(e) => updateRow(row.id, "stock", e.target.value)} min="0" style={{ width: 70 }} />
-                    </td>
-                    <td style={{ textAlign: "center" }}>
-                      <button
-                        className={`v-toggle${row.available ? " on" : ""}`}
-                        onClick={() => updateRow(row.id, "available", !row.available)}
-                        title={row.available ? "Mark unavailable" : "Mark available"}
-                      >
-                        <div className="v-toggle-knob" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row) => {
+                  const variant = findVariant(row);
+                  const exists = !!variant;
+                  const isDupe = !!row.sku.trim() && dupeSkus.has(row.sku.trim().toLowerCase());
+                  const thumbUrl = coverImageUrl(variant?.images) ?? coverImageUrl(product.images);
+                  return (
+                    <tr key={row.id} style={exists ? { opacity: 0.6 } : undefined}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="row-check"
+                          checked={exists ? true : row.included}
+                          disabled={exists}
+                          onChange={(e) => updateRow(row.id, "included", e.target.checked)}
+                          title={exists ? "Already exists" : row.included ? "Exclude from create" : "Include in create"}
+                        />
+                      </td>
+                      <td>
+                        <div style={{ width: 44, height: 44, borderRadius: "var(--r-sm)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0 }}>
+                          {thumbUrl ? (
+                            <img src={thumbUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                          ) : (
+                            <ProductPlaceholder category={categoryName} />
+                          )}
+                        </div>
+                      </td>
+                      <td><span style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13.5 }}>{row.combo.label}</span></td>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <input className="tbl-input mono" value={row.sku} onChange={(e) => updateRow(row.id, "sku", e.target.value)} />
+                          {isDupe && <span className="sku-dupe">duplicate</span>}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="tbl-price-wrap">
+                          <span className="tbl-price-pre">{currencySymbol(product.price.currency)}</span>
+                          <input type="number" value={row.price} onChange={(e) => updateRow(row.id, "price", e.target.value)} min="0" step="0.01" />
+                        </div>
+                      </td>
+                      <td>
+                        <input className="tbl-input" type="number" value={row.stock} onChange={(e) => updateRow(row.id, "stock", e.target.value)} min="0" style={{ width: 70 }} />
+                      </td>
+                      <td style={{ textAlign: "center" }}>
+                        <button
+                          className={`v-toggle${row.available ? " on" : ""}`}
+                          onClick={() => updateRow(row.id, "available", !row.available)}
+                          title={row.available ? "Mark unavailable" : "Mark available"}
+                        >
+                          <div className="v-toggle-knob" />
+                        </button>
+                      </td>
+                      <td style={{ textAlign: "center" }}>
+                        <button
+                          className="btn-icon"
+                          disabled={!variant}
+                          title={variant ? "Manage variant images" : "Save variants first to manage images"}
+                          onClick={() => variant && setImagesVariantId(variant.id)}
+                        >
+                          <ImageIcon size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -330,17 +476,116 @@ export default function Variants() {
             <div className="cms-empty">
               <Layers size={28} color="var(--text-muted)" />
               <div className="cms-empty-title">No combinations yet</div>
-              <div className="cms-empty-sub">Add values to the options above to generate variant rows</div>
+              <div className="cms-empty-sub">Include at least one value per option above to generate variant rows</div>
             </div>
           </div>
         )}
+
+        {rows.length > 0 && (() => {
+          const newRows = rows.filter((r) => !findVariant(r));
+          const selectedCount = newRows.filter((r) => r.included).length;
+          return (
+            <div className="sel-footer">
+              <span>
+                <strong style={{ color: "var(--text)" }}>{selectedCount} selected</strong>
+                {newRows.length !== selectedCount && <> · {newRows.length - selectedCount} excluded</>}
+                {rows.length > newRows.length && <> · {rows.length - newRows.length} already exist</>}
+              </span>
+            </div>
+          );
+        })()}
 
         {/* Footer */}
         <div className="form-footer" style={{ marginTop: 16 }}>
           <button className="btn btn-ghost" onClick={goBack}><ArrowLeft size={15} /> Back to product</button>
           <button className="btn btn-primary" onClick={handleSave} disabled={saving}><Save size={15} /> Save variants</button>
         </div>
+        </>
+        )}
+
+        {/* ===================== Single-variant flow ===================== */}
+        {flow === "single" && product.axes.length > 0 && (
+          <div className="form-card" style={{ maxWidth: 520 }}>
+            <div className="form-card-head">
+              <Plus size={14} color="var(--orange)" />
+              <h3 className="form-card-title">New variant</h3>
+            </div>
+            <div className="form-card-body">
+              <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: "-4px 0 4px" }}>
+                Pick one value per option. Combinations already in use can't be created again.
+              </p>
+
+              {product.axes.map((axis) => (
+                <div key={axis.id}>
+                  <label style={{ display: "block", fontSize: 11, color: "var(--text-secondary)", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                    {axis.name}
+                  </label>
+                  <select
+                    className="tbl-input"
+                    value={singleValues[axis.id] ?? ""}
+                    onChange={(e) => setSingleValues((prev) => ({ ...prev, [axis.id]: e.target.value }))}
+                  >
+                    {axis.allowedValues.map((v) => (
+                      <option key={v.id} value={v.id}>{v.name}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+
+              <div>
+                <label style={{ display: "block", fontSize: 11, color: "var(--text-secondary)", marginBottom: 5, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                  SKU <span style={{ textTransform: "none", letterSpacing: 0, color: "var(--text-muted)", fontWeight: 400 }}>— preview only</span>
+                </label>
+                <div style={{ padding: "8px 10px", border: "1px dashed var(--border)", borderRadius: "var(--r-sm)", background: "var(--bg)", fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--text-secondary)" }}>
+                  {singleSkuPreview || "—"}
+                </div>
+              </div>
+
+              {singleExisting && (
+                <p style={{ fontSize: 12, color: "var(--danger)", margin: 0 }}>
+                  This combination already exists as {singleExisting.sku}.
+                </p>
+              )}
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+                <button className="btn btn-ghost" onClick={goBack}>Cancel</button>
+                <button className="btn btn-primary" onClick={handleCreateSingle} disabled={saving || !singleCombo || !!singleExisting}>
+                  <Plus size={15} /> Create variant
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+
+      <Sheet open={!!sheetVariant} onOpenChange={(open) => { if (!open) setImagesVariantId(null); }}>
+        <SheetContent className="cms-scope">
+          <SheetHeader>
+            <SheetTitle>Variant images</SheetTitle>
+          </SheetHeader>
+          {sheetVariant && (
+            <div style={{ marginTop: 16 }}>
+              <MediaGallery
+                images={sheetVariant.images}
+                onUpload={async (files) => {
+                  for (const file of files) {
+                    await uploadVariantImageMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, file });
+                  }
+                }}
+                onDelete={async (imageId) => {
+                  await deleteVariantImageMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, imageId });
+                }}
+                onReorder={async (orderedImageIds) => {
+                  await reorderVariantImagesMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, orderedImageIds });
+                }}
+                onUpdateAltText={async (imageId, altText) => {
+                  await updateVariantAltTextMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, imageId, altText });
+                }}
+              />
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </AdminLayout>
   );
 }
