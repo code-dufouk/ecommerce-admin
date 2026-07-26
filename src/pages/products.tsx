@@ -110,7 +110,7 @@ export default function Products() {
     <div className="cms-empty">
       <Inbox size={30} color="var(--text-muted)" />
       <div className="cms-empty-title">No products match your filters</div>
-      <div className="cms-empty-sub">Try adjusting the search or filter criteria</div>
+      <div className="cms-empty-sub">Try clearing a filter or creating a new product to expand the catalogue.</div>
     </div>
   );
 
@@ -121,7 +121,7 @@ export default function Products() {
         <div className="cms-page-head">
           <div>
             <h1 className="cms-page-title">Products</h1>
-            <p className="cms-page-sub">Manage your apparel catalogue · {products.length} items</p>
+            <p className="cms-page-sub">Manage your apparel catalogue · {products.length} items · {filtered.length} visible in the current view</p>
           </div>
           <div className="cms-page-actions">
             <button className="btn btn-ghost btn-sm" onClick={exportCsv}>

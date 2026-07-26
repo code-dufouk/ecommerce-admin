@@ -303,7 +303,7 @@ export default function ProductEdit() {
             <div>
               <h1 className="cms-page-title">{isNew ? "New product" : name || "Edit product"}</h1>
               <p className="cms-page-sub">
-                {isNew ? "Add a product to your catalogue" : `Editing · SKU ${productSku}`}
+                {isNew ? "Create the core product first, then continue to media and variants." : `Editing · SKU ${productSku}`}
               </p>
             </div>
           </div>
@@ -317,6 +317,13 @@ export default function ProductEdit() {
             )}
           </div>
         </div>
+
+        {isNew && (
+          <div className="cms-callout cms-callout-inline">
+            <Info size={13} color="var(--text-secondary)" />
+            Keep the product name, price and category consistent before publishing so the catalogue stays easy to scan.
+          </div>
+        )}
 
         {isNew && (
           <div className="cms-stepper">

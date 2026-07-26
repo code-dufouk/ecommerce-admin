@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   RefreshCw,
   Plus,
+  Info,
 } from "lucide-react";
 import { toast } from "sonner";
 import * as queries from "@/lib/queries";
@@ -322,6 +323,11 @@ export default function Variants() {
               <button className="btn btn-primary" onClick={handleSave} disabled={saving}><Save size={15} /> Save variants</button>
             )}
           </div>
+        </div>
+
+        <div className="cms-callout cms-callout-inline">
+          <Info size={13} color="var(--text-secondary)" />
+          Use bulk mode to generate all eligible combinations at once, or switch to single mode for one-off variants that need special handling.
         </div>
 
         {product.axes.length > 0 && (
