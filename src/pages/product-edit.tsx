@@ -662,7 +662,7 @@ export default function ProductEdit() {
                   <div className="img-zone-text">
                     Drag images here, or <span style={{ color: "var(--orange)", fontWeight: 600 }}>click to upload</span>
                   </div>
-                  <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>PNG, JPG, WebP · max 10 MB per file</div>
+                  <div className="img-zone-subtext">PNG, JPG, WebP · max 10 MB per file</div>
                 </div>
 
                 <div className="media-step-status">

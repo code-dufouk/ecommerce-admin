@@ -108,7 +108,16 @@ export function MediaGallery({
 
       <div
         className="img-zone"
+        role="button"
+        tabIndex={0}
+        aria-label="Upload product images"
         onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
       >
@@ -122,7 +131,11 @@ export function MediaGallery({
             <>Drop images here · or <span style={{ color: "var(--orange)", fontWeight: 600 }}>click to browse</span></>
           )}
         </div>
+        <div className="img-zone-subtext">
+          PNG, JPG, WebP · max 10 MB per file
+        </div>
       </div>
+      <div className="media-gallery-helper">Drag thumbnails to reorder your images.</div>
 
       {images.length > 0 && (
         <div className="media-gallery-thumbs">
@@ -139,7 +152,13 @@ export function MediaGallery({
                 onDrop={handleThumbDrop(img.id)}
                 onDragEnd={() => { setDragId(null); setDragOverId(null); }}
               >
-                {thumbUrl && <img src={thumbUrl} alt={img.altText ?? ""} style={{ width: "100%", height: "100%", objectFit: "cover" }} />}
+                {thumbUrl && (
+                  <img
+                    src={thumbUrl}
+                    alt={img.altText ?? `Product image ${i + 1}`}
+                    className="media-thumb-img"
+                  />
+                )}
                 {i === 0 && <span className="media-thumb-cover-badge">Cover</span>}
                 <div className="media-thumb-controls">
                   <button
@@ -173,15 +192,20 @@ export function MediaGallery({
                       }}
                     />
                   </div>
-                ) : img.altText ? (
-                  <div className="media-thumb-alt-label">{img.altText}</div>
-                ) : null}
+                ) : (
+                  <div className="media-thumb-alt-label">{img.altText ?? "No alt text"}</div>
+                )}
               </div>
             );
           })}
-          <div className="img-thumb-add" onClick={() => fileInputRef.current?.click()}>
+          <button
+            type="button"
+            className="img-thumb-add"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Upload more images"
+          >
             <UploadCloud size={16} color="var(--text-muted)" />
-          </div>
+          </button>
         </div>
       )}
 

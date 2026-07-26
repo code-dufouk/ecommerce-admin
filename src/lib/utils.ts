@@ -15,5 +15,6 @@ export const currencySymbol = (code: string | undefined) =>
 export function coverImageUrl(images: ImageResponse[] | undefined, minWidth = 200): string | undefined {
   const img = images?.[0];
   if (!img) return undefined;
+  if (img.src) return img.src;
   return (img.variants.find((v) => v.width >= minWidth) ?? img.variants.at(-1))?.url;
 }
