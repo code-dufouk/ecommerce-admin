@@ -99,7 +99,11 @@ export default function Products() {
   const sizesLabel = (p: queries.Product) => {
     const sizeAxis = p.axes?.find((a) => /size/i.test(a.name));
     const n = sizeAxis
-      ? new Set((p.variants ?? []).map((v) => v.axisValues[sizeAxis.id]?.id).filter(Boolean)).size
+      ? new Set(
+          (p.variants ?? [])
+            .map((v) => v.axisValues.find((av) => av.axisId === sizeAxis.id)?.axisValueId)
+            .filter(Boolean),
+        ).size
       : 0;
     return `${n} ${n === 1 ? "size" : "sizes"}`;
   };

@@ -2,14 +2,11 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "wouter";
 import { AdminLayout } from "@/components/layout";
 import { Breadcrumb, ProductPlaceholder } from "@/components/shared";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { MediaGallery } from "@/components/media-gallery";
 import {
   ArrowLeft,
   Save,
   SlidersHorizontal,
   Layers,
-  Image as ImageIcon,
   RefreshCw,
   Plus,
   Info,
@@ -63,9 +60,10 @@ function comboSkuSuffix(axes: ProductAxisResponse[], combo: Combo) {
 
 function variantMatchesCombo(variant: Variant, combo: Combo) {
   const comboAxisIds = Object.keys(combo.valueIds);
-  const variantAxisIds = Object.keys(variant.axisValues);
-  if (comboAxisIds.length !== variantAxisIds.length) return false;
-  return comboAxisIds.every((axisId) => variant.axisValues[axisId]?.id === combo.valueIds[axisId]);
+  if (comboAxisIds.length !== variant.axisValues.length) return false;
+  return comboAxisIds.every((axisId) =>
+    variant.axisValues.some((av) => av.axisId === axisId && av.axisValueId === combo.valueIds[axisId]),
+  );
 }
 
 // Cosmetic SKU pattern support (Flow A toolbar). Never sent to the server —
@@ -104,11 +102,6 @@ export default function Variants() {
   const { data: categories = [] } = queries.useCategories();
   const addVariantsBatchMutation = queries.useAddVariantsBatch();
   const removeVariantMutation = queries.useRemoveVariant();
-  const uploadVariantImageMutation = queries.useUploadVariantImage();
-  const deleteVariantImageMutation = queries.useDeleteVariantImage();
-  const reorderVariantImagesMutation = queries.useReorderVariantImages();
-  const updateVariantAltTextMutation = queries.useUpdateVariantImageAltText();
-  const [imagesVariantId, setImagesVariantId] = useState<string | null>(null);
 
   const skuBase = useMemo(() => {
     const base = product?.variants?.[0]?.sku?.split("-")[0];
@@ -291,7 +284,11 @@ export default function Variants() {
 
   const combos = generateCombos(product.axes, selection);
   const findVariant = (row: Row) => product.variants.find((v) => variantMatchesCombo(v, row.combo));
-  const sheetVariant = product.variants.find((v) => v.id === imagesVariantId) ?? null;
+  // Only combinations that don't exist yet are shown here — this table creates
+  // variants, it doesn't manage them. Editing an already-saved variant (price,
+  // stock, images) happens from the product page's Variants table + drawer.
+  const newRows = rows.filter((row) => !findVariant(row));
+  const existingCount = rows.length - newRows.length;
 
   return (
     <AdminLayout title="Variants">
@@ -393,8 +390,15 @@ export default function Variants() {
           </div>
         )}
 
-        {/* Combinations table */}
-        {rows.length > 0 ? (
+        {existingCount > 0 && (
+          <div className="cms-callout cms-callout-inline" style={{ marginBottom: 12 }}>
+            <Info size={13} color="var(--text-secondary)" />
+            {existingCount} combination{existingCount !== 1 ? "s" : ""} already {existingCount !== 1 ? "exist" : "exists"} and won't be shown here — edit price, stock or images for a saved variant from the product page's Variants table.
+          </div>
+        )}
+
+        {/* Combinations table — only combos that don't exist yet; this creates variants, it doesn't edit them */}
+        {newRows.length > 0 ? (
           <div className="cms-table-wrap">
             <table className="cms-tbl">
               <thead>
@@ -406,25 +410,21 @@ export default function Variants() {
                   <th style={{ width: 120 }}>Price</th>
                   <th style={{ width: 96 }}>Stock</th>
                   <th style={{ width: 90, textAlign: "center" }}>Available</th>
-                  <th style={{ width: 56 }}></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => {
-                  const variant = findVariant(row);
-                  const exists = !!variant;
+                {newRows.map((row) => {
                   const isDupe = !!row.sku.trim() && dupeSkus.has(row.sku.trim().toLowerCase());
-                  const thumbUrl = coverImageUrl(variant?.images) ?? coverImageUrl(product.images);
+                  const thumbUrl = coverImageUrl(product.images);
                   return (
-                    <tr key={row.id} style={exists ? { opacity: 0.6 } : undefined}>
+                    <tr key={row.id}>
                       <td>
                         <input
                           type="checkbox"
                           className="row-check"
-                          checked={exists ? true : row.included}
-                          disabled={exists}
+                          checked={row.included}
                           onChange={(e) => updateRow(row.id, "included", e.target.checked)}
-                          title={exists ? "Already exists" : row.included ? "Exclude from create" : "Include in create"}
+                          title={row.included ? "Exclude from create" : "Include in create"}
                         />
                       </td>
                       <td>
@@ -461,16 +461,6 @@ export default function Variants() {
                           <div className="v-toggle-knob" />
                         </button>
                       </td>
-                      <td style={{ textAlign: "center" }}>
-                        <button
-                          className="btn-icon"
-                          disabled={!variant}
-                          title={variant ? "Manage variant images" : "Save variants first to manage images"}
-                          onClick={() => variant && setImagesVariantId(variant.id)}
-                        >
-                          <ImageIcon size={14} />
-                        </button>
-                      </td>
                     </tr>
                   );
                 })}
@@ -481,21 +471,24 @@ export default function Variants() {
           <div className="cms-table-wrap">
             <div className="cms-empty">
               <Layers size={28} color="var(--text-muted)" />
-              <div className="cms-empty-title">No combinations yet</div>
-              <div className="cms-empty-sub">Include at least one value per option above to generate variant rows</div>
+              <div className="cms-empty-title">{rows.length > 0 ? "All combinations already exist" : "No combinations yet"}</div>
+              <div className="cms-empty-sub">
+                {rows.length > 0
+                  ? "Everything selected above is already a saved variant."
+                  : "Include at least one value per option above to generate variant rows"}
+              </div>
             </div>
           </div>
         )}
 
-        {rows.length > 0 && (() => {
-          const newRows = rows.filter((r) => !findVariant(r));
+        {newRows.length > 0 && (() => {
           const selectedCount = newRows.filter((r) => r.included).length;
           return (
             <div className="sel-footer">
               <span>
                 <strong style={{ color: "var(--text)" }}>{selectedCount} selected</strong>
                 {newRows.length !== selectedCount && <> · {newRows.length - selectedCount} excluded</>}
-                {rows.length > newRows.length && <> · {rows.length - newRows.length} already exist</>}
+                {existingCount > 0 && <> · {existingCount} already exist</>}
               </span>
             </div>
           );
@@ -563,35 +556,6 @@ export default function Variants() {
           </div>
         )}
       </div>
-
-      <Sheet open={!!sheetVariant} onOpenChange={(open) => { if (!open) setImagesVariantId(null); }}>
-        <SheetContent className="cms-scope">
-          <SheetHeader>
-            <SheetTitle>Variant images</SheetTitle>
-          </SheetHeader>
-          {sheetVariant && (
-            <div style={{ marginTop: 16 }}>
-              <MediaGallery
-                images={sheetVariant.images}
-                onUpload={async (files) => {
-                  for (const file of files) {
-                    await uploadVariantImageMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, file });
-                  }
-                }}
-                onDelete={async (imageId) => {
-                  await deleteVariantImageMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, imageId });
-                }}
-                onReorder={async (orderedImageIds) => {
-                  await reorderVariantImagesMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, orderedImageIds });
-                }}
-                onUpdateAltText={async (imageId, altText) => {
-                  await updateVariantAltTextMutation.mutateAsync({ productId: id!, variantId: sheetVariant.id, imageId, altText });
-                }}
-              />
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
     </AdminLayout>
   );
 }

@@ -224,6 +224,17 @@ export function useRemoveVariant() {
   });
 }
 
+export function useSetVariantPrice() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ productId, variantId, price }: { productId: string; variantId: string; price: api.MoneyDto }) =>
+      api.setVariantPrice(productId, variantId, price),
+    onSuccess: (_, { productId }) => {
+      queryClient.invalidateQueries({ queryKey: productKeys.detail(productId) });
+    },
+  });
+}
+
 // Category hooks
 export function useCategories() {
   return useQuery({
@@ -365,6 +376,7 @@ export function useReceiveStock() {
       inventoryApi.receiveStock(variantId, data),
     onSuccess: (_, { variantId }) => {
       queryClient.invalidateQueries({ queryKey: stockKeys.detail(variantId) });
+      queryClient.invalidateQueries({ queryKey: productStockKeys.all });
     },
   });
 }
@@ -376,6 +388,7 @@ export function useAdjustStock() {
       inventoryApi.adjustStock(variantId, data),
     onSuccess: (_, { variantId }) => {
       queryClient.invalidateQueries({ queryKey: stockKeys.detail(variantId) });
+      queryClient.invalidateQueries({ queryKey: productStockKeys.all });
     },
   });
 }

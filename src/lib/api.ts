@@ -47,9 +47,18 @@ export interface ProductAxisResponse {
   allowedValues: AxisValueResponse[];
 }
 
+export interface VariantAxisValue {
+  axisId: string;
+  axisName: string;
+  axisValueId: string;
+  valueName: string;
+  valueCode: string;
+}
+
 export interface Variant {
   id: string;
-  axisValues: Record<string, AxisValueResponse>;
+  // Server returns a flat array, one entry per axis — not a map keyed by axisId.
+  axisValues: VariantAxisValue[];
   sku: string;
   priceOverride?: MoneyDto;
   images: ImageResponse[];

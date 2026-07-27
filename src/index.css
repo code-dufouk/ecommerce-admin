@@ -642,6 +642,10 @@
 .cms-scope .sku-regen-btn{border:none;border-left:1px solid var(--border);background:var(--surface);padding:0 12px;height:32px;cursor:pointer;display:flex;align-items:center;gap:6px;color:var(--text-secondary);font-size:12.5px;font-weight:500;flex-shrink:0;}
 .cms-scope .sku-regen-btn:hover{color:var(--orange-deep);}
 .cms-scope .sku-dupe{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:600;color:var(--danger);background:var(--danger-bg);padding:2px 6px;border-radius:var(--r-sm);white-space:nowrap;flex-shrink:0;}
+
+/* ── VARIANT EDIT DRAWER ── */
+.cms-scope .cms-drawer-title{font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:-.3px;color:var(--text);margin:0;}
+.cms-scope .cms-drawer-sub{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);}
 .cms-scope .sel-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md);margin-top:12px;font-size:13px;color:var(--text-secondary);}
 
 /* ── LOGIN PAGE ── */

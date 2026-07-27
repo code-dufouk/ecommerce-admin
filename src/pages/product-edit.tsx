@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useLocation, useParams } from "wouter";
 import { AdminLayout } from "@/components/layout";
-import { statusKey } from "@/components/shared";
+import { statusKey, ProductPlaceholder } from "@/components/shared";
 import { MediaGallery } from "@/components/media-gallery";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,11 +21,17 @@ import {
   X,
   Info,
   CircleCheck,
+  Pencil,
+  PackageSearch,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PRODUCT_EDIT_TEXTS } from "@/lib/text-constants";
 import * as queries from "@/lib/queries";
-import { currencySymbol } from "@/lib/utils";
+import { currencySymbol, coverImageUrl } from "@/lib/utils";
+import type { Variant } from "@/lib/api";
+
+const ADJUST_REASONS = ["RECEIPT", "DAMAGE", "SHRINKAGE", "CORRECTION", "RETURN"] as const;
 
 type AxisValue = { name: string; code: string };
 type VariantOption = { id: number; name: string; values: AxisValue[] };
@@ -59,6 +66,124 @@ export default function ProductEdit() {
   const publishMutation = queries.usePublishProduct();
   const unpublishMutation = queries.useUnpublishProduct();
   const archiveMutation = queries.useArchiveProduct();
+
+  const { data: stockDetail } = queries.useProductStockDetail(isNew ? "" : id || "");
+  const setVariantPriceMutation = queries.useSetVariantPrice();
+  const removeVariantMutation = queries.useRemoveVariant();
+  const uploadVariantImageMutation = queries.useUploadVariantImage();
+  const deleteVariantImageMutation = queries.useDeleteVariantImage();
+  const reorderVariantImagesMutation = queries.useReorderVariantImages();
+  const updateVariantAltTextMutation = queries.useUpdateVariantImageAltText();
+
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [adjustQty, setAdjustQty] = useState("");
+  const [adjustReason, setAdjustReason] = useState<typeof ADJUST_REASONS[number]>("RECEIPT");
+  const [savingVariantPrice, setSavingVariantPrice] = useState(false);
+  const [adjustingStock, setAdjustingStock] = useState(false);
+  const [removingVariant, setRemovingVariant] = useState(false);
+
+  const editingVariant = product?.variants.find((v) => v.id === editingVariantId) ?? null;
+  const { data: editingStock, isError: noStockYet } = queries.useStockItem(editingVariantId || "");
+  const adjustStockMutation = queries.useAdjustStock();
+  const receiveStockMutation = queries.useReceiveStock();
+
+  const availableByVariant = useMemo(() => {
+    const map = new Map<string, number>();
+    (stockDetail?.variants ?? []).forEach((v) => {
+      if (v.variantId) map.set(v.variantId, v.available ?? 0);
+    });
+    return map;
+  }, [stockDetail]);
+
+  const variantLabel = (v: Variant) =>
+    v.axisValues
+      .map((av) => av.valueName)
+      .filter(Boolean)
+      .join(" / ") || "Default";
+
+  const openVariantEditor = (v: Variant) => {
+    setEditingVariantId(v.id);
+    setPriceDraft((v.priceOverride?.amount ?? product?.price.amount ?? 0).toFixed(2));
+    setAdjustQty("");
+    setAdjustReason("RECEIPT");
+  };
+
+  const handleSaveVariantPrice = async () => {
+    if (!product || !editingVariant) return;
+    const amount = parseFloat(priceDraft);
+    if (isNaN(amount) || amount < 0) {
+      toast.error("Enter a valid price");
+      return;
+    }
+    try {
+      setSavingVariantPrice(true);
+      await setVariantPriceMutation.mutateAsync({
+        productId: product.id,
+        variantId: editingVariant.id,
+        price: { amount, currency: product.price.currency },
+      });
+      toast.success("Variant price updated");
+    } catch (error) {
+      toast.error("Failed to update variant price");
+      console.error(error);
+    } finally {
+      setSavingVariantPrice(false);
+    }
+  };
+
+  const handleAdjustStock = async () => {
+    if (!editingVariant) return;
+    const delta = parseInt(adjustQty, 10);
+    if (isNaN(delta) || delta === 0) {
+      toast.error("Enter a non-zero quantity");
+      return;
+    }
+    try {
+      setAdjustingStock(true);
+      try {
+        await adjustStockMutation.mutateAsync({
+          variantId: editingVariant.id,
+          data: { delta, reason: adjustReason },
+        });
+      } catch (adjustError) {
+        // Backend requires a variant's first stock movement to go through
+        // receipts — adjustments 404 until a stock item exists yet. Don't
+        // rely on the stock-item query having resolved by click time.
+        if (delta > 0) {
+          await receiveStockMutation.mutateAsync({
+            variantId: editingVariant.id,
+            data: { quantity: delta, note: adjustReason },
+          });
+        } else {
+          throw adjustError;
+        }
+      }
+      setAdjustQty("");
+      toast.success("Stock adjusted");
+    } catch (error) {
+      toast.error("Failed to adjust stock");
+      console.error(error);
+    } finally {
+      setAdjustingStock(false);
+    }
+  };
+
+  const handleRemoveVariant = async () => {
+    if (!product || !editingVariant) return;
+    if (!window.confirm(`Remove variant ${variantLabel(editingVariant)}? This can't be undone.`)) return;
+    try {
+      setRemovingVariant(true);
+      await removeVariantMutation.mutateAsync({ productId: product.id, variantId: editingVariant.id });
+      toast.success("Variant removed");
+      setEditingVariantId(null);
+    } catch (error) {
+      toast.error("Failed to remove variant");
+      console.error(error);
+    } finally {
+      setRemovingVariant(false);
+    }
+  };
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -115,7 +240,7 @@ export default function ProductEdit() {
       name: axis.name,
       values: [...new Set(
         (product?.variants ?? [])
-          .map((v) => v.axisValues[axis.id]?.name)
+          .map((v) => v.axisValues.find((av) => av.axisId === axis.id)?.valueName)
           .filter((n): n is string => Boolean(n)),
       )],
     })),
@@ -516,12 +641,15 @@ export default function ProductEdit() {
               </div>
             )}
 
-            {/* Variants — read-only summary (edit) */}
-            {!isNew && (
+            {/* Variants — options summary + editable table (edit) */}
+            {!isNew && product && (
               <div className="form-card">
                 <div className="form-card-head">
                   <Layers size={14} color="var(--orange)" />
                   <h3 className="form-card-title">Variants</h3>
+                  <span style={{ fontSize: 12, color: "var(--text-secondary)", marginLeft: "auto" }}>
+                    {variantCount} combination{variantCount !== 1 ? "s" : ""}
+                  </span>
                 </div>
                 <div className="form-card-body">
                   {editAxes.map((opt) => (
@@ -536,12 +664,67 @@ export default function ProductEdit() {
                       </div>
                     </div>
                   ))}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 12, borderTop: "1px solid var(--border-soft)" }}>
-                    <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>
-                      <strong style={{ color: "var(--text)" }}>{variantCount}</strong> variant combination{variantCount !== 1 ? "s" : ""}
-                    </span>
+
+                  {product.variants.length > 0 ? (
+                    <div className="cms-table-wrap" style={{ marginTop: 4 }}>
+                      <table className="cms-tbl">
+                        <thead>
+                          <tr>
+                            <th style={{ width: 56 }}>Image</th>
+                            <th>Variant</th>
+                            <th style={{ width: 190 }}>SKU</th>
+                            <th style={{ width: 110 }}>Price</th>
+                            <th style={{ width: 90 }}>Available</th>
+                            <th style={{ width: 60 }}></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {product.variants.map((v) => {
+                            const thumbUrl = coverImageUrl(v.images) ?? coverImageUrl(product.images);
+                            const available = availableByVariant.get(v.id);
+                            return (
+                              <tr key={v.id}>
+                                <td>
+                                  <div style={{ width: 40, height: 40, borderRadius: "var(--r-sm)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0 }}>
+                                    {thumbUrl ? (
+                                      <img src={thumbUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                                    ) : (
+                                      <ProductPlaceholder />
+                                    )}
+                                  </div>
+                                </td>
+                                <td style={{ fontFamily: "var(--font-display)", fontWeight: 600, fontSize: 13.5 }}>
+                                  {variantLabel(v)}
+                                </td>
+                                <td style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>{v.sku}</td>
+                                <td>{currencySymbol(v.priceOverride?.currency ?? product.price.currency)}{(v.priceOverride?.amount ?? product.price.amount).toFixed(2)}</td>
+                                <td>
+                                  {available === undefined ? (
+                                    <span style={{ color: "var(--text-muted)" }}>—</span>
+                                  ) : available <= 0 ? (
+                                    <span className="pill pill-out_of_stock">0 in stock</span>
+                                  ) : (
+                                    <span>{available} in stock</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <button className="btn btn-ghost btn-sm" onClick={() => openVariantEditor(v)}>
+                                    <Pencil size={13} /> Edit
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p style={{ fontSize: 12.5, color: "var(--text-muted)", margin: 0 }}>No variants yet.</p>
+                  )}
+
+                  <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 4 }}>
                     <button className="btn btn-ghost btn-sm" onClick={() => setLocation(`/admin/products/${id}/variants`)}>
-                      Manage variants <ArrowRight size={14} />
+                      Add variants <ArrowRight size={14} />
                     </button>
                   </div>
                 </div>
@@ -729,6 +912,106 @@ export default function ProductEdit() {
           </div>
         )}
       </div>
+
+      <Sheet open={!!editingVariant} onOpenChange={(open) => { if (!open) setEditingVariantId(null); }}>
+        <SheetContent className="cms-scope">
+          {editingVariant && product && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="cms-drawer-title">Edit variant: {variantLabel(editingVariant)}</SheetTitle>
+              </SheetHeader>
+              <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 20 }}>
+                <span className="cms-drawer-sub">SKU {editingVariant.sku}</span>
+
+                <div>
+                  <label style={{ display: "block", fontSize: 11, color: "var(--text-secondary)", marginBottom: 6, textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                    Variant image
+                  </label>
+                  <MediaGallery
+                    images={editingVariant.images}
+                    onUpload={async (files) => {
+                      for (const file of files) {
+                        await uploadVariantImageMutation.mutateAsync({ productId: product.id, variantId: editingVariant.id, file });
+                      }
+                    }}
+                    onDelete={async (imageId) => {
+                      await deleteVariantImageMutation.mutateAsync({ productId: product.id, variantId: editingVariant.id, imageId });
+                    }}
+                    onReorder={async (orderedImageIds) => {
+                      await reorderVariantImagesMutation.mutateAsync({ productId: product.id, variantId: editingVariant.id, orderedImageIds });
+                    }}
+                    onUpdateAltText={async (imageId, altText) => {
+                      await updateVariantAltTextMutation.mutateAsync({ productId: product.id, variantId: editingVariant.id, imageId, altText });
+                    }}
+                  />
+                </div>
+
+                <div className="form-card" style={{ margin: 0 }}>
+                  <div className="form-card-head">
+                    <Tag size={14} color="var(--orange)" />
+                    <h3 className="form-card-title">Price</h3>
+                  </div>
+                  <div className="form-card-body">
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <div className="price-wrap" style={{ flex: 1 }}>
+                        <span className="price-prefix">{currencySymbol(product.price.currency)}</span>
+                        <input type="number" value={priceDraft} onChange={(e) => setPriceDraft(e.target.value)} min="0" step="0.01" />
+                      </div>
+                      <button className="btn btn-primary btn-sm" onClick={handleSaveVariantPrice} disabled={savingVariantPrice}>
+                        <Save size={13} /> Save
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-card" style={{ margin: 0 }}>
+                  <div className="form-card-head">
+                    <PackageSearch size={14} color="var(--orange)" />
+                    <h3 className="form-card-title">Stock</h3>
+                  </div>
+                  <div className="form-card-body">
+                    <div style={{ display: "flex", gap: 16, fontSize: 13 }}>
+                      <span>On hand <strong>{editingStock?.onHand ?? "—"}</strong></span>
+                      <span>Held <strong>{editingStock?.held ?? "—"}</strong></span>
+                      <span>Available <strong>{editingStock?.available ?? "—"}</strong></span>
+                    </div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input
+                        className="tbl-input"
+                        type="number"
+                        placeholder="± quantity"
+                        value={adjustQty}
+                        onChange={(e) => setAdjustQty(e.target.value)}
+                        style={{ width: 110 }}
+                      />
+                      <select
+                        className="ff-select"
+                        value={adjustReason}
+                        onChange={(e) => setAdjustReason(e.target.value as typeof ADJUST_REASONS[number])}
+                        style={{ flex: 1 }}
+                      >
+                        {ADJUST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                      <button className="btn btn-ghost btn-sm" onClick={handleAdjustStock} disabled={adjustingStock}>
+                        Adjust
+                      </button>
+                    </div>
+                    <span className="ff-hint">
+                      {noStockYet
+                        ? "No stock on hand yet — enter a positive quantity to receive the first stock."
+                        : "Positive quantity receives stock, negative removes it. Choose the reason that matches."}
+                    </span>
+                  </div>
+                </div>
+
+                <button className="btn btn-danger btn-sm" onClick={handleRemoveVariant} disabled={removingVariant}>
+                  <Trash2 size={13} /> Remove variant
+                </button>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
     </AdminLayout>
   );
 }
